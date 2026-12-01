@@ -390,7 +390,7 @@ function App:buildBody(width, height)
         })
         table.insert(bottom, UI.span(8))
         table.insert(bottom, UI.Keyboard:new {
-            width = w, height = UI.px(64) * 4,
+            width = w, height = UI.px(58) * 4,
             rows = self.symbols and SYMBOLS or LETTERS,
             on_key = function(k) self:onKey(k) end,
         })
@@ -424,56 +424,66 @@ function App:buildBody(width, height)
     local gap = UI.px(12)
     local ruler_w = math.floor(w * 0.2)
     local mw = w - ruler_w - gap
-    local main = VerticalGroup:new { align = "left",
-        label(string.format("depth %d m", depth), mw),
-        label(string.format("score %d", self:score()), mw),
-        label(zone.name:lower() .. " zone", mw),
-        UI.span(16),
-    }
-    if self.phase == "preview" or self.phase == "answer" then
-        local prompt = self.today.prompts[self.round]
-        table.insert(main, label(string.format("prompt %d / %d", self.round, ROUNDS), mw))
-        table.insert(main, UI.span(6))
-        table.insert(main, big(prompt.text, mw, self.phase == "preview" and height * 0.35 or UI.px(130), { bold = true }))
-        table.insert(main, UI.span(12))
-        if self.phase == "preview" then
-            table.insert(main, UI.text("get ready…", mw, { face = "infofont" }))
-        else
-            if self.deadline then
-                table.insert(main, TimerBar:new { width = mw, height = UI.px(16), app = self })
-                table.insert(main, UI.text(string.format("%d s", math.max(0, self.deadline - os.time())), mw,
-                    { face = "smallinfofont", bold = true }))
-                table.insert(main, UI.span(6))
+    local avail = height - bottom:getSize().h - UI.px(20)
+    local function column(prompt_h)
+        local main = VerticalGroup:new { align = "left",
+            label(string.format("depth %d m", depth), mw),
+            label(string.format("score %d", self:score()), mw),
+            label(zone.name:lower() .. " zone", mw),
+            UI.span(16),
+        }
+        if self.phase == "preview" or self.phase == "answer" then
+            local prompt = self.today.prompts[self.round]
+            table.insert(main, label(string.format("prompt %d / %d", self.round, ROUNDS), mw))
+            table.insert(main, UI.span(6))
+            table.insert(main, big(prompt.text, mw, self.phase == "preview" and avail * 0.45 or prompt_h, { bold = true }))
+            table.insert(main, UI.span(12))
+            if self.phase == "preview" then
+                table.insert(main, UI.text("get ready…", mw, { face = "infofont" }))
+            else
+                if self.deadline then
+                    table.insert(main, TimerBar:new { width = mw, height = UI.px(16), app = self })
+                    table.insert(main, UI.text(string.format("%d s", math.max(0, self.deadline - os.time())), mw,
+                        { face = "smallinfofont", bold = true }))
+                    table.insert(main, UI.span(6))
+                end
+                table.insert(main, AnswerBox:new { width = mw, height = UI.px(90), app = self })
+                table.insert(main, UI.span(4))
+                table.insert(main, self:statusLine(mw))
             end
-            table.insert(main, AnswerBox:new { width = mw, height = UI.px(90), app = self })
-            table.insert(main, UI.span(4))
-            table.insert(main, self:statusLine(mw))
-        end
-    elseif self.phase == "result" then
-        local r = self.result
-        local gain = (r.score or 0) * 10
-        table.insert(main, label(gain > 0 and string.format("▼ sank %d m", gain) or "no echo", mw))
-        table.insert(main, UI.span(10))
-        if r.tier == "miss" then
-            table.insert(main, big(r.answer and r.answer ~= "" and r.answer or "No answer", mw, UI.px(100), { bold = true }, 2))
-            if r.rejectionReason then table.insert(main, UI.text(r.rejectionReason, mw, { face = "infofont" })) end
-            table.insert(main, label("miss · 0", mw))
-        else
-            table.insert(main, big(r.answer or "", mw, UI.px(120), { bold = true }, 2))
+        elseif self.phase == "result" then
+            local r = self.result
+            local gain = (r.score or 0) * 10
+            table.insert(main, label(gain > 0 and string.format("▼ sank %d m", gain) or "no echo", mw))
             table.insert(main, UI.span(10))
-            -- the tier, shaded by how deep it is
-            local s = r.score or 0
-            local bg, fg = UI.WHITE, UI.BLACK
-            if s >= 60 then bg, fg = UI.BLACK, UI.WHITE elseif s >= 30 then bg = UI.LIGHT end
-            table.insert(main, UI.text(string.format("%s  +%d", tierLabel(r), s), mw,
-                { face = "tfont", bold = true, bg = bg, fg = fg }))
-            if r.quip and r.quip ~= "" then
-                table.insert(main, UI.span(12))
-                table.insert(main, UI.text(r.quip, mw, { face = "infofont" }))
+            if r.tier == "miss" then
+                table.insert(main, big(r.answer and r.answer ~= "" and r.answer or "No answer", mw, UI.px(100), { bold = true }, 2))
+                if r.rejectionReason then table.insert(main, UI.text(r.rejectionReason, mw, { face = "infofont" })) end
+                table.insert(main, label("miss · 0", mw))
+            else
+                table.insert(main, big(r.answer or "", mw, UI.px(120), { bold = true }, 2))
+                table.insert(main, UI.span(10))
+                -- the tier, shaded by how deep it is
+                local s = r.score or 0
+                local bg, fg = UI.WHITE, UI.BLACK
+                if s >= 60 then bg, fg = UI.BLACK, UI.WHITE elseif s >= 30 then bg = UI.LIGHT end
+                table.insert(main, UI.text(string.format("%s  +%d", tierLabel(r), s), mw,
+                    { face = "tfont", bold = true, bg = bg, fg = fg }))
+                if r.quip and r.quip ~= "" then
+                    table.insert(main, UI.span(12))
+                    table.insert(main, UI.text(r.quip, mw, { face = "infofont" }))
+                end
             end
         end
+        return main
     end
-    local ruler_h = math.max(UI.px(200), height - bottom:getSize().h - UI.px(20))
+    -- the prompt shrinks until everything fits above the keyboard
+    local main
+    for _, ph in ipairs { UI.px(130), UI.px(100), UI.px(76), UI.px(56) } do
+        main = column(ph)
+        if main:getSize().h <= avail then break end
+    end
+    local ruler_h = math.max(UI.px(200), avail)
     local top = HorizontalGroup:new { align = "top",
         main, HorizontalSpan:new { width = gap },
         Ruler:new { width = ruler_w, height = ruler_h, app = self },
