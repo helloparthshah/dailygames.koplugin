@@ -17,6 +17,7 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local JSON = require("json")
 
+local Cache = require("dailygames/cache")
 local Http = require("dailygames/http")
 local Store = require("dailygames/store")
 local UI = require("dailygames/ui")
@@ -167,9 +168,13 @@ function App:score()
     return n
 end
 
+local function imageName(item)
+    return "moreless-" .. item.image:gsub("^.*/", ""):gsub("[^%w%.%-_]", "_")
+end
+
 function App:imagePath(item)
     if not item or not item.image then return nil end
-    local name = "moreless-" .. item.image:gsub("^.*/", ""):gsub("[^%w%.%-_]", "_")
+    local name = imageName(item)
     local path = self.cache .. "/" .. name
     local f = io.open(path, "rb")
     if f then f:close() return path end
@@ -305,6 +310,12 @@ function MoreLess.launch()
         if code ~= 200 then return nil, e or ("HTTP " .. tostring(code)) end
         local parsed = MoreLess.parsePage(html)
         if not parsed or not parsed.date then return nil, "couldn't read today's game" end
+        -- photos are kept for today's items only
+        local keep = {}
+        for _, item in ipairs(parsed.rounds or {}) do
+            if type(item.image) == "string" then keep[imageName(item)] = true end
+        end
+        Cache.prune("moreless-", keep)
         return parsed
     end)
     if not data then

@@ -64,7 +64,11 @@ ROUTES = {}
 package.loaded["dailygames/http"] = {
   decode=function(raw) local ok, d = pcall(package.loaded["json"].decode, raw); return ok and d or nil end,
   clean=function(v) return v end,
-  request=function(o) local f = ROUTES[o.url]; if not f then return nil, nil, "no route "..o.url end; return f(o) end,
+  request=function(o) local f = ROUTES[o.url]; if not f then return nil, nil, "no route "..o.url end
+    local d, c, e = f(o)
+    -- a raw request gets text, as from a real server
+    if o.raw and type(d) == "table" then d = package.loaded["json"].encode(d) end
+    return d, c, e end,
   getJson=function(url, h) local f = ROUTES[url]; if not f then return nil, "no route" end; local d, c = f({url=url, headers=h}); if c ~= 200 then return nil, "HTTP "..tostring(c) end; return d end,
 }
 function top() return SHOWN[#SHOWN] end

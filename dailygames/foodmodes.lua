@@ -17,6 +17,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
+local Cache = require("dailygames/cache")
 local Http = require("dailygames/http")
 local Store = require("dailygames/store")
 local UI = require("dailygames/ui")
@@ -334,24 +335,25 @@ end
 -- loading --------------------------------------------------------------------
 
 --- Deletes this mode's photos older than two days (both modes share the cache).
-local function prune()
-    local ok, lfs = pcall(require, "libs/libkoreader-lfs")
-    if not (ok and lfs and lfs.attributes(cache_dir, "mode") == "directory") then return end
-    for name in lfs.dir(cache_dir) do
-        local path = cache_dir .. "/" .. name
-        local mtime = name:match("^foodmode%-") and lfs.attributes(path, "modification")
-        if mtime and os.time() - mtime > 2 * 86400 then os.remove(path) end
+--- Keeps this game's photos and the newest others (both modes share the
+-- folder): at most 60, none older than two days.
+local function prune(game)
+    local keep = {}
+    for _, r in ipairs(game and game.rounds or {}) do
+        for _, p in pairs(r.paths or {}) do keep[p] = true end
     end
+    Cache.trim("foodmode-", 60, 2 * 86400, keep)
 end
 
 local function load(proc, label, prepare, now)
     return UI.withBusy("Loading " .. label .. "…", function()
-        prune()
         local data, err = Http.getJson(FoodModes.url(proc, now))
         if not data then return nil, err end
         local today = data[1] and data[1].result and data[1].result.data and data[1].result.data.json
         if type(today) ~= "table" or type(today.rounds) ~= "table" then return nil, "unexpected data" end
-        return prepare(today)
+        local game = prepare(today)
+        prune(game)
+        return game
     end)
 end
 

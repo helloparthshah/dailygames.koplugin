@@ -18,6 +18,7 @@ local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
+local Cache = require("dailygames/cache")
 local Http = require("dailygames/http")
 local Store = require("dailygames/store")
 local UI = require("dailygames/ui")
@@ -320,8 +321,11 @@ function Marveldle.launch()
             session = type(s) == "table" and s.id
             if session then Store.set("marveldle/session", session) end
         end
-        local chars = Http.request { url = API .. "/characters/audiovisual",
-            headers = { sessionId = session, userLanguage = "en" } }
+        -- the character list (~160 KB) rarely changes: keep it for a day
+        local chars = Cache.json("marveldle-characters.json", API .. "/characters/audiovisual", 86400, {
+            headers = { sessionId = session, userLanguage = "en" },
+            valid = function(c) return type(c) == "table" and #c > 0 end,
+        })
         if type(chars) ~= "table" or #chars == 0 then return nil, "couldn't load characters" end
         return { date_id = date_id, session = session, characters = chars }
     end)

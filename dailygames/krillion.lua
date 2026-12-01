@@ -158,6 +158,19 @@ function Krillion.playerId()
     return id
 end
 
+--- Old dives keep only what statistics need (score, tiers), so the
+-- settings file doesn't keep growing with every answer and fact.
+function Krillion.compactHistory(history, now)
+    local cutoff = (now or os.time()) - 30 * 86400
+    for date, e in pairs(history) do
+        local t = dateToTime(date)
+        if t and t < cutoff and type(e) == "table" and e.results then
+            history[date] = { dayNumber = e.dayNumber, score = e.score, tiers = e.tiers, betterThan = e.betterThan }
+        end
+    end
+    return history
+end
+
 function Krillion.history()
     return Store.get("krillion/history", {})
 end
@@ -796,6 +809,7 @@ function App:finish()
     }
     local history = Krillion.history()
     history[run.date] = entry
+    Krillion.compactHistory(history)
     Store.set("krillion/history", history, true)
     Store.set("krillion/last_date", run.date, true)
     Store.set("krillion/current", nil)

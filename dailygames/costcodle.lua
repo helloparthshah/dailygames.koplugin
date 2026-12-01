@@ -16,6 +16,7 @@ local DataStorage = require("datastorage")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
+local Cache = require("dailygames/cache")
 local Http = require("dailygames/http")
 local Store = require("dailygames/store")
 local UI = require("dailygames/ui")
@@ -237,7 +238,10 @@ end
 -- Loads catalog item `id` (or, with pick(catalog), the id it returns) and its photo.
 local function load(id, pick)
     return UI.withBusy("Loading Costcodle…", function()
-        local catalog, e = Http.getJson("https://costcodle.com/games.json")
+        -- the catalogue is ~850 KB: keep it for a day (endless reuses it too)
+        local catalog, e = Cache.json("costcodle-games.json", "https://costcodle.com/games.json", 86400, {
+            valid = function(c) return type(c) == "table" and (not id or c["game-" .. id] ~= nil) end,
+        })
         if not catalog then return nil, e end
         id = id or pick(catalog)
         local entry = id and catalog["game-" .. id]
