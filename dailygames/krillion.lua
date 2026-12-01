@@ -201,7 +201,9 @@ end
 
 --- "D E P T H": the site's letter-spaced capitals.
 local function spaced(s)
-    return (s:upper():gsub("(.)", "%1 "):gsub(" $", ""))
+    local out = {}
+    for ch in s:upper():gmatch("[%z\1-\127\194-\244][\128-\191]*") do out[#out + 1] = ch end
+    return table.concat(out, " ")
 end
 
 --- The depth ruler: zone bands, 1,000 m ticks, a dot where each round landed
@@ -368,8 +370,8 @@ function App:buildBody(width, height)
     local zone = zoneFor(depth)
     local function buttons(row) return ButtonTable:new { width = w, show_parent = self, buttons = { row } } end
     local function label(text, cw) return UI.text(spaced(text), cw, { face = "smallinfofont", bold = true }) end
-    local function big(text, cw, h, opts)
-        local f, lines = UI.fitLines(text, cw, h, 5, opts)
+    local function big(text, cw, h, opts, max_lines)
+        local f, lines = UI.fitLines(text, cw, h, max_lines or 3, opts)
         return UI.text(table.concat(lines, "\n"), cw, { face = f, bold = opts and opts.bold })
     end
 
@@ -404,7 +406,7 @@ function App:buildBody(width, height)
         local top = VerticalGroup:new { align = "center",
             Surface:new { width = w, height = math.floor(height * 0.28) },
             UI.span(10),
-            big("KRILLION", w, UI.px(90), { bold = true }),
+            UI.text("KRILLION", w, { face = UI.fitFace({ "KRILLION" }, w * 0.8, UI.px(110), { bold = true, caps = true }), bold = true }),
             label("the daily dive", w),
             UI.span(16),
             UI.text(nxt == 1 and "7 prompts · 25 seconds each · rarer answers sink deeper"
@@ -423,8 +425,9 @@ function App:buildBody(width, height)
     local ruler_w = math.floor(w * 0.2)
     local mw = w - ruler_w - gap
     local main = VerticalGroup:new { align = "left",
-        label(string.format("depth %d m · score %d", depth, self:score()), mw),
-        label("the " .. zone.name:lower() .. " zone", mw),
+        label(string.format("depth %d m", depth), mw),
+        label(string.format("score %d", self:score()), mw),
+        label(zone.name:lower() .. " zone", mw),
         UI.span(16),
     }
     if self.phase == "preview" or self.phase == "answer" then
@@ -452,11 +455,11 @@ function App:buildBody(width, height)
         table.insert(main, label(gain > 0 and string.format("▼ sank %d m", gain) or "no echo", mw))
         table.insert(main, UI.span(10))
         if r.tier == "miss" then
-            table.insert(main, big(r.answer and r.answer ~= "" and r.answer or "No answer", mw, UI.px(90), { bold = true }))
+            table.insert(main, big(r.answer and r.answer ~= "" and r.answer or "No answer", mw, UI.px(100), { bold = true }, 2))
             if r.rejectionReason then table.insert(main, UI.text(r.rejectionReason, mw, { face = "infofont" })) end
             table.insert(main, label("miss · 0", mw))
         else
-            table.insert(main, big(r.answer or "", mw, UI.px(110), { bold = true }))
+            table.insert(main, big(r.answer or "", mw, UI.px(120), { bold = true }, 2))
             table.insert(main, UI.span(10))
             -- the tier, shaded by how deep it is
             local s = r.score or 0
