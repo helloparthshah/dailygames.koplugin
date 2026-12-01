@@ -380,15 +380,7 @@ function App:buildBody(width, height)
         end
         table.insert(bottom, ButtonTable:new { width = w, buttons = { row }, show_parent = self })
         table.insert(bottom, UI.span(6))
-        table.insert(bottom, UI.Keyboard:new {
-            width = w,
-            height = UI.px(56) * 3,
-            rows = {
-                UI.QWERTY[1], UI.QWERTY[2],
-                { "Z", "X", "C", "V", "B", "N", "M", { label = "␣", value = " " }, { label = "⌫", value = "DEL", width = 1.5 } },
-            },
-            on_key = function(k) self:onKey(k) end,
-        })
+        table.insert(bottom, UI.textKeyboard { width = w, space = true, on_key = function(k) self:onKey(k) end })
     end
     local info = UI.text(self:isOver() and string.format("%d of %d guesses", #self.state.guesses, MAX_GUESSES)
         or string.format("Guess %d of %d", #self.state.guesses + 1, MAX_GUESSES),

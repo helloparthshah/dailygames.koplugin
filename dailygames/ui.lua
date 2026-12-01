@@ -7,6 +7,8 @@ Shared UI for the full-screen games, designed for black-and-white e-ink.
   UI.Board          base for custom-drawn boards (grids, cards, keyboards):
                     one tap area, tap -> local coordinates.
   UI.Keyboard       drawn on-screen keyboard with per-key black/gray/white states.
+  UI.textKeyboard   QWERTY built from options (space, 123 page, Enter, extra keys).
+  UI.numberPad      digits with optional decimal point and Enter.
   UI.draw*          drawing helpers (centered text, lines, circles, corner marks).
   UI.fitFace        largest font size whose text fits a box.
 
@@ -474,6 +476,128 @@ UI.QWERTY = {
     { "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P" },
     { "A", "S", "D", "F", "G", "H", "J", "K", "L" },
 }
+
+-- Keyboard builders: every game asks for the keys it needs ---------------------------
+
+local DEL = { label = "⌫", value = "DEL" }
+local SYMBOL_ROWS = {
+    { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
+    { ".", ",", "!", "?", "(", ")", "/", ":", "#", "+" },
+    { "@", "$", "%", "\"", "*", "=", "é", "ü" },
+}
+
+local function units(row)
+    local u = 0
+    for _, k in ipairs(row) do u = u + (type(k) == "table" and (k.width or 1) or 1) end
+    return u
+end
+
+--- Copies a row and widens the key `fill` so the row spans 10 units.
+local function fillRow(row, fill)
+    local out = {}
+    for i, k in ipairs(row) do out[i] = k end
+    local spare = 10 - units(out)
+    out[#out + 1] = { label = fill.label, value = fill.value, width = math.max(1, math.min(3, spare)) }
+    return out
+end
+
+--- Key rows for a text keyboard (see UI.textKeyboard). page: "letters" or "symbols".
+function UI.keyboardRows(opts, page)
+    opts = opts or {}
+    local extras = opts.extras or {}
+    if page == "symbols" then
+        local rows = { SYMBOL_ROWS[1], SYMBOL_ROWS[2], fillRow(SYMBOL_ROWS[3], DEL) }
+        local last = { { label = "ABC", value = "MODE", width = 1.5 } }
+        if opts.space ~= false then last[#last + 1] = { label = "space", value = " ", width = 6 } end
+        for _, k in ipairs(extras) do last[#last + 1] = k end
+        rows[4] = last
+        return rows
+    end
+    local third = {}
+    if opts.enter then third[1] = { label = opts.enter, value = "ENTER", width = 1.5 } end
+    for _, k in ipairs { "Z", "X", "C", "V", "B", "N", "M" } do third[#third + 1] = k end
+    if opts.numbers then
+        -- four rows: 123 / space / extras along the bottom
+        for _, k in ipairs(opts.row3_extras or {}) do third[#third + 1] = k end
+        local last = { { label = "123", value = "MODE", width = 1.5 } }
+        if opts.space then last[#last + 1] = { label = "space", value = " ", width = 6 } end
+        for _, k in ipairs(extras) do last[#last + 1] = k end
+        return { UI.QWERTY[1], UI.QWERTY[2], fillRow(third, DEL), last }
+    end
+    -- three rows: a compact space key and any extras sit next to delete
+    if opts.space then third[#third + 1] = { label = "␣", value = " " } end
+    for _, k in ipairs(extras) do third[#third + 1] = k end
+    return { UI.QWERTY[1], UI.QWERTY[2], fillRow(third, DEL) }
+end
+
+local TextKeyboard = Keyboard:extend {}
+
+function TextKeyboard:init()
+    -- the page (letters / symbols) lives on `holder`, so it survives the
+    -- screen being rebuilt after every key
+    self.holder = self.holder or self.show_parent or {}
+    self.rows = UI.keyboardRows(self.options, self.holder.keyboard_page)
+    Keyboard.init(self)
+end
+
+function TextKeyboard:tapAt(lx, ly)
+    if not self.enabled then return end
+    local half = self.gap / 2 + 1
+    for _, k in ipairs(self.keys) do
+        if lx >= k.x - half and lx < k.x + k.w + half and ly >= k.y - half and ly < k.y + k.h + half then
+            if k.value == "MODE" then
+                self.holder.keyboard_page = self.holder.keyboard_page ~= "symbols" and "symbols" or nil
+                self.rows = UI.keyboardRows(self.options, self.holder.keyboard_page)
+                self:setup()
+                UIManager:setDirty(self.show_parent or "all", function() return "ui", self.dimen end)
+            elseif self.on_key then
+                self.on_key(k.value)
+            end
+            return
+        end
+    end
+end
+
+--- A QWERTY keyboard with just the keys a game needs.
+-- opts: width, on_key(value) (letters arrive upper case; "DEL", "ENTER", " "),
+--   space = true          add a space key
+--   numbers = true        add a 123 key for digits and symbols (four rows)
+--   extras = { "'", "-" } extra keys (next to delete, or along the bottom with numbers)
+--   enter = "Enter"       an Enter key left of Z
+--   row_h                 key height (default UI.px(56)); height = rows x row_h
+--   state_func, enabled   as UI.Keyboard; show_parent / holder keep the page
+function UI.textKeyboard(opts)
+    local rows = opts.numbers and 4 or 3
+    return TextKeyboard:new {
+        width = opts.width,
+        height = opts.height or (opts.row_h or UI.px(56)) * rows,
+        options = opts,
+        on_key = opts.on_key,
+        state_func = opts.state_func,
+        enabled = opts.enabled ~= false,
+        show_parent = opts.show_parent,
+        holder = opts.holder,
+    }
+end
+
+--- A number pad: digits, delete, optional decimal point and Enter.
+-- opts: width, on_key, decimal = true, enter = "Enter", row_h, enabled
+function UI.numberPad(opts)
+    local rows = {
+        { "1", "2", "3", "4", "5", { label = "⌫", value = "DEL", width = 1.5 } },
+        { "6", "7", "8", "9", "0" },
+    }
+    if opts.decimal then table.insert(rows[2], { label = ".", value = "." }) end
+    if opts.enter then rows[3] = { { label = opts.enter, value = "ENTER", width = 6.5 } } end
+    return Keyboard:new {
+        width = opts.width,
+        height = (opts.row_h or UI.px(70)) * #rows,
+        min_units = 6,
+        rows = rows,
+        enabled = opts.enabled ~= false,
+        on_key = opts.on_key,
+    }
+end
 
 -- Full-screen app base -------------------------------------------------------------
 

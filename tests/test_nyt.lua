@@ -237,6 +237,34 @@ do
     ROUTES["https://capitalle.app/_next/static/chunks/3330-abc.js"] = nil -- cached list is reused
     plug:onDailyGamesBrandle(); assert(top()._name == "brandle_app" and top():isWon()); top():onClose()
 end
+-- KEYBOARD BUILDERS
+do
+    local UIk = require("dailygames/ui")
+    local function labels(rows) local out = {} for _, r in ipairs(rows) do local t = {} for _, k in ipairs(r) do t[#t + 1] = type(k) == "table" and k.label or k end out[#out + 1] = table.concat(t, " ") end return out end
+    local function width(row) local u = 0 for _, k in ipairs(row) do u = u + (type(k) == "table" and (k.width or 1) or 1) end return u end
+    local plain = UIk.keyboardRows({})
+    assert(#plain == 3 and labels(plain)[3] == "Z X C V B N M ⌫" and width(plain[3]) == 10, labels(plain)[3])
+    local spaced = UIk.keyboardRows({ space = true })
+    assert(labels(spaced)[3] == "Z X C V B N M ␣ ⌫" and width(spaced[3]) == 10)
+    local enter = UIk.keyboardRows({ enter = "Enter" })
+    assert(labels(enter)[3] == "Enter Z X C V B N M ⌫" and width(enter[3]) == 10)
+    local full = UIk.keyboardRows({ space = true, numbers = true, row3_extras = { "'" }, extras = { "-", "&" } })
+    assert(#full == 4 and labels(full)[3] == "Z X C V B N M ' ⌫" and labels(full)[4] == "123 space - &", labels(full)[4])
+    local sym = UIk.keyboardRows({ space = true, numbers = true, extras = { "-" } }, "symbols")
+    assert(labels(sym)[1] == "1 2 3 4 5 6 7 8 9 0" and labels(sym)[4] == "ABC space -", labels(sym)[4])
+    -- the 123 key switches pages inside the keyboard; the page is kept on the holder
+    local holder, typed = {}, {}
+    local kb = UIk.textKeyboard { width = 1000, numbers = true, space = true, holder = holder, on_key = function(k) typed[#typed + 1] = k end }
+    local function tap(value) for _, k in ipairs(kb.keys) do if k.value == value then kb:tapAt(k.x + 1, k.y + 1) return end end error("no key " .. value) end
+    tap("Q"); tap("MODE"); assert(holder.keyboard_page == "symbols" and #typed == 1, "MODE isn't passed on")
+    tap("7"); assert(typed[2] == "7")
+    local again = UIk.textKeyboard { width = 1000, numbers = true, holder = holder }
+    assert(again.rows[1][1] == "1", "a rebuilt keyboard stays on the symbols page")
+    tap("MODE"); assert(holder.keyboard_page == nil)
+    local pad = UIk.numberPad { width = 600, decimal = true, enter = "Enter" }
+    assert(#pad.rows == 3 and pad.rows[2][6].value == "." and pad.rows[3][1].value == "ENTER")
+    assert(#UIk.numberPad({ width = 600 }).rows == 2)
+end
 -- HUB: ticks for finished games, "…" for started ones
 local function hubLabel(id)
     plug:onDailyGamesHub(); local hub = top()

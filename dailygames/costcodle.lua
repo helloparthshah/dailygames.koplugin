@@ -153,15 +153,8 @@ end
 
 function App:buildBody(width, height)
     local w = math.floor(width * 0.94)
-    local keypad = UI.Keyboard:new {
-        width = w,
-        height = UI.px(70) * 3,
-        min_units = 6,
-        rows = {
-            { "1", "2", "3", "4", "5", { label = "⌫", value = "DEL", width = 1.5 } },
-            { "6", "7", "8", "9", "0", { label = ".", value = "." } },
-            { { label = "Enter", value = "ENTER", width = 6.5 } },
-        },
+    local keypad = UI.numberPad {
+        width = w, decimal = true, enter = "Enter",
         enabled = not self:isOver(),
         on_key = function(k) self:onKey(k) end,
     }

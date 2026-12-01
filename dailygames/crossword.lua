@@ -398,16 +398,7 @@ function Crossword:buildBody(width, height)
             { text = "Clues", callback = function() self:showClueList() end },
         } },
     }
-    local keyboard = UI.Keyboard:new {
-        width = w,
-        height = row_h * 3,
-        rows = {
-            UI.QWERTY[1],
-            UI.QWERTY[2],
-            { "Z", "X", "C", "V", "B", "N", "M", { label = "⌫", value = "DEL", width = 2 } },
-        },
-        on_key = function(k) self:onKey(k) end,
-    }
+    local keyboard = UI.textKeyboard { width = w, row_h = row_h, on_key = function(k) self:onKey(k) end }
     local bottom = VerticalGroup:new { align = "center", nav, UI.span(6), keyboard }
     local status = self:statusLine(w)
     local clue_h = UI.px(big and 80 or 96)

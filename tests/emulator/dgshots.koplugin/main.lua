@@ -297,7 +297,7 @@ local STEPS = {
             tier = "krillion", score = 100, quip = "Its St Andrew's Day match hasn't seen a goal since 1909." } end,
     function() shot("krillion_result") end,
     function() local app = top(); app:startRound(2) end,
-    function() local app = top(); app:openAnswer(); app:onKey("MODE"); for _, k in ipairs { "1", "9", "8", "4" } do app:onKey(k) end end,
+    function() local app = top(); app:openAnswer(); app.keyboard_page = "symbols"; for _, k in ipairs { "1", "9", "8", "4" } do app:onKey(k) end end,
     function() shot("krillion_symbols") end,
     function() local app = top(); app:stopTimers(); app:pass() end,
     function() shot("krillion_miss") end,

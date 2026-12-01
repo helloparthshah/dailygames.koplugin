@@ -99,7 +99,7 @@ dailygames/<game>.lua       one file per game (nyt.lua and amuse.lua fetch cross
 dailygames/zenos.lua        ZenOS App Launcher entry
 ```
 
-To add a game, create `dailygames/<game>.lua` with a `launch()` function (subclass `UI.FullscreenApp` for a full-screen board) and add it to `GAMES` in `main.lua`.
+To add a game, create `dailygames/<game>.lua` with a `launch()` function (subclass `UI.FullscreenApp` for a full-screen board) and add it to `GAMES` in `main.lua`. For typing, use `UI.textKeyboard { space = true, numbers = true, enter = "Enter", extras = { "-" } }` (pick the options you need) or `UI.numberPad { decimal = true }`.
 
 Tests run against stubbed KOReader modules:
 

@@ -10,11 +10,7 @@ ROUTES[K.."/api/today"] = function() return {date="2026-11-21",dayNumber=129,res
 ROUTES[K.."/api/submit"] = function(o) table.insert(calls, o.body); return answers[o.body.answer] or {accepted=true,tier="schooler",score=30,answer=o.body.answer,receipt="rx"}, 200 end
 ROUTES[K.."/api/today/complete"] = function(o) table.insert(calls, o.body); return {betterThan=42.4}, 200 end
 local function typeText(app, txt)
-    for ch in txt:gmatch(".") do
-        if ch:match("%d") and not app.symbols then app:onKey("MODE") end
-        if ch:match("%a") and app.symbols then app:onKey("MODE") end
-        app:onKey(ch:match("%a") and ch:upper() or ch)
-    end
+    for ch in txt:gmatch(".") do app:onKey(ch:match("%a") and ch:upper() or ch) end
 end
 -- answer the current round: start it, let the preview run out, type, submit
 local function play(app, i, txt)

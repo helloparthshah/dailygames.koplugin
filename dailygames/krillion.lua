@@ -167,17 +167,6 @@ end
 local ButtonTable = require("ui/widget/buttontable")
 local VerticalGroup = require("ui/widget/verticalgroup")
 
-local LETTERS = {
-    UI.QWERTY[1], UI.QWERTY[2],
-    { "Z", "X", "C", "V", "B", "N", "M", { label = "'", value = "'" }, { label = "⌫", value = "DEL", width = 1.5 } },
-    { { label = "123", value = "MODE", width = 1.5 }, { label = "space", value = " ", width = 6 }, "-", { label = "&", value = "&" } },
-}
-local SYMBOLS = {
-    { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
-    { ".", ",", "!", "?", "(", ")", "/", ":", "#", "+" },
-    { "@", "$", "%", "\"", "*", "=", { label = "é", value = "é" }, { label = "ü", value = "ü" }, { label = "⌫", value = "DEL", width = 1.5 } },
-    { { label = "ABC", value = "MODE", width = 1.5 }, { label = "space", value = " ", width = 6 }, "-", { label = "&", value = "&" } },
-}
 
 -- look: krillion.io's descent, in grays ------------------------------------------
 
@@ -332,7 +321,6 @@ The boxes at the top show each round's points: black for 60 or more, gray for fe
 function App:setup()
     self.phase = self.phase or "intro"
     self.input = self.input or ""
-    self.symbols = false
 end
 
 function App:getTitle()
@@ -389,10 +377,10 @@ function App:buildBody(width, height)
             { text = "Submit", callback = function() self:submit(false) end },
         })
         table.insert(bottom, UI.span(8))
-        table.insert(bottom, UI.Keyboard:new {
-            width = w, height = UI.px(58) * 4,
-            rows = self.symbols and SYMBOLS or LETTERS,
-            on_key = function(k) self:onKey(k) end,
+        table.insert(bottom, UI.textKeyboard {
+            width = w, row_h = UI.px(58), space = true, numbers = true,
+            row3_extras = { "'" }, extras = { "-", "&" },
+            show_parent = self, on_key = function(k) self:onKey(k) end,
         })
     elseif self.phase == "result" then
         local last = #self.run.results >= ROUNDS
@@ -523,7 +511,7 @@ function App:openAnswer()
     self.deadline = Krillion.timedRounds() and (os.time() + ANSWER_SECS) or nil
     self.run.active_round, self.run.deadline, self.run.draft = self.round, self.deadline, nil
     self:save()
-    self.phase, self.input, self.symbols, self.status = "answer", "", false, ""
+    self.phase, self.input, self.status, self.keyboard_page = "answer", "", "", nil
     self:refresh()
     self:startTimer()
 end
@@ -548,9 +536,7 @@ end
 
 function App:onKey(k)
     if self.phase ~= "answer" then return end
-    if k == "MODE" then
-        self.symbols = not self.symbols
-    elseif k == "DEL" then
+    if k == "DEL" then
         self.input = self.input:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
     elseif #self.input < MAX_ANSWER_LENGTH then
         local ch = k

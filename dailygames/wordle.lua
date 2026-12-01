@@ -241,15 +241,10 @@ function Wordle:buildBody(width, height)
     local w = math.floor(width * 0.94)
     local kb_h = math.floor(math.min(height * 0.3, UI.px(70) * 3))
     local states = self:keyStates()
-    local keyboard = UI.Keyboard:new {
+    local keyboard = UI.textKeyboard {
         width = w,
         height = kb_h,
-        rows = {
-            UI.QWERTY[1],
-            UI.QWERTY[2],
-            { { label = "Enter", value = "ENTER", width = 1.5 }, "Z", "X", "C", "V", "B", "N", "M",
-              { label = "⌫", value = "DEL", width = 1.5 } },
-        },
+        enter = "Enter",
         state_func = function(k) return states[k] end,
         enabled = not self:isOver(),
         on_key = function(k) self:onKey(k) end,
