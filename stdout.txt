@@ -1,0 +1,203 @@
+---------------------------------------------
+                launching...
+  _  _____  ____                _
+ | |/ / _ \|  _ \ ___  __ _  __| | ___ _ __
+ | ' / | | | |_) / _ \/ _` |/ _` |/ _ \ '__|
+ | . \ |_| |  _ <  __/ (_| | (_| |  __/ |
+ |_|\_\___/|_| \_\___|\__,_|\__,_|\___|_|
+
+ It's a scroll... It's a codex... It's KOReader!
+
+ [*] Current time: 12/01/26-09:42:14
+has monolibtic? no (libs/libkoreader-monolibtic.so: cannot open shared object file: No such file or directory)
+lib_search_path: libs/?
+lib_basic_format: lib%s.so
+lib_version_format: lib%s.so.%s
+ [*] Version: v2026.07.1
+
+ffi.load: rt.so.1 (RTLD_GLOBAL)
+ffi.findlib: utf8proc [3]
+ffi.load: libs/libutf8proc.so.3
+ffi.findlib: blitbuffer
+ffi.load: libs/libblitbuffer.so
+ffi.findlib: SDL3 [0]
+ffi.load: libs/libSDL3.so.0
+Started SDL in /home/runner/work/dailygames.koplugin/dailygames.koplugin/squashfs-root/usr/lib/koreader/ using x11 video driver
+ffi.findlib: lodepng
+ffi.load: libs/liblodepng.so
+12/01/26-09:42:20 INFO  initializing for device Linux 
+12/01/26-09:42:20 INFO  framebuffer resolution: {
+  h = 1648,
+  w = 1236
+} --[[table: 0x721a990d0b60]] 
+ffi.findlib: wrap-mupdf
+ffi.load: libs/libwrap-mupdf.so
+ffi.findlib: sqlite3 [0]
+ffi.load: libs/libsqlite3.so.0
+12/01/26-09:42:20 INFO  Performing one-time migration for 20200421 
+12/01/26-09:42:20 WARN  os.remove: /home/runner/.config/koreader/cache/fontlist/fontinfo.dat: No such file or directory 
+ffi.findlib: freetype [6]
+ffi.load: libs/libfreetype.so.6
+ffi.findlib: harfbuzz [0]
+ffi.load: libs/libharfbuzz.so.0
+ffi.findlib: zstd [1]
+ffi.load: libs/libzstd.so.1
+12/01/26-09:42:20 INFO  /home/runner/.config/koreader/cache/fontlist/fontinfo.dat fopen: No such file or directory -> initializing it 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210306 (1/2) 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210306 (2/2) 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210330 
+ffi.findlib: leptonica [6]
+ffi.load: libs/libleptonica.so.6
+ffi.findlib: k2pdfopt [2]
+ffi.load: libs/libk2pdfopt.so.2
+ffi.findlib: archive [13]
+ffi.load: libs/libarchive.so.13
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210404 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210409 
+12/01/26-09:42:20 WARN  os.rename: /home/runner/.config/koreader/cache/fontinfo.dat: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210412 
+12/01/26-09:42:20 WARN  os.rename: /home/runner/.config/koreader/cache/calibre-libraries.lua: No such file or directory 
+12/01/26-09:42:20 WARN  os.rename: /home/runner/.config/koreader/cache/calibre-books.dat: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210414 
+12/01/26-09:42:20 WARN  os.remove: /home/runner/.config/koreader/cache/calibre/books.dat: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210503 & 20210508 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210518 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210521 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210531 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210622 
+12/01/26-09:42:20 WARN  os.remove: /home/runner/.config/koreader/cache/fontlist/fontinfo.dat: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210629 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210715 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210720 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210831 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20210925 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20220116 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20220205 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20220819 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20220914 
+12/01/26-09:42:20 WARN  os.remove: /home/runner/.config/koreader/cache/fontlist/fontinfo.dat: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20220930 
+12/01/26-09:42:20 WARN  loadfile: cannot open /home/runner/.config/koreader/defaults.persistent.lua: No such file or directory 
+12/01/26-09:42:20 WARN  os.rename: /home/runner/.config/koreader/defaults.persistent.lua: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20221027 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230531 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230703 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230707 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230710 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230731 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230802 
+12/01/26-09:42:20 INFO  statistics.sqlite3 not found. 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20230901 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20231217 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240408 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240616 
+12/01/26-09:42:20 WARN  os.remove: /home/runner/.config/koreader/cache/fontlist/fontinfo.dat: No such file or directory 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240731 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240911 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240914 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240915 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20240928 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20241123 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20241207 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20241208 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20241228 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250207 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250302 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250318 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250405 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250601 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250914 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20250929 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20260306 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20260428 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20260512 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20260517 
+12/01/26-09:42:20 INFO  Performing one-time migration for 20260623 
+12/01/26-09:42:20 INFO  Looking for plugins in directory: plugins 
+12/01/26-09:42:20 INFO  Looking for plugins in directory: /home/runner/dg 
+12/01/26-09:42:20 WARN  PluginLoader: dailygames name in _meta.lua, is deprecated and will be ignored. 
+12/01/26-09:42:20 WARN  PluginLoader: dgshots name in _meta.lua, is deprecated and will be ignored. 
+12/01/26-09:42:20 INFO  DGSHOTS screen 1236x1648 dpi 300 
+12/01/26-09:42:20 INFO  CoverBrowser: setting default display modes 
+12/01/26-09:42:20 WARN  BookInfo cache DB schema updated from version 0 to version 20201210 
+12/01/26-09:42:20 WARN  Deleting existing /home/runner/.config/koreader/settings/bookinfo_cache.sqlite3 to recreate it 
+12/01/26-09:42:20 WARN  No gestures file or invalid gestures file found, copying defaults 
+12/01/26-09:42:20 WARN  No hotkeys file or invalid hotkeys file found, building defaults 
+12/01/26-09:42:25 INFO  DGSHOTS SHOT 01_home top=? |  | Documents will be rendered in color on this device. / If your device is grayscale, you can disable color rendering in the screen sub-menu for reduced memory usage. 
+12/01/26-09:42:29 INFO  DGSHOTS SHOT 02_hub top=? |  | Documents will be rendered in color on this device. / If your device is grayscale, you can disable color rendering in the screen sub-menu for reduced memory usage. 
+12/01/26-09:42:35 INFO  DGSHOTS SHOT 03_wordle_start top=wordle_app |  |  
+12/01/26-09:42:39 INFO  DGSHOTS SHOT 04_wordle_guesses top=wordle_app |  |  
+12/01/26-09:42:43 INFO  DGSHOTS SHOT 05_wordle_solved top=wordle_app |  |  
+12/01/26-09:42:48 INFO  DGSHOTS SHOT 06_wordle_menu top=? | Wordle #1991 |  
+12/01/26-09:42:54 INFO  DGSHOTS SHOT 07_after_wordle top=? | KOReader |  
+12/01/26-09:42:58 INFO  DGSHOTS SHOT 08_connections_start top=connections_app |  |  
+12/01/26-09:43:02 INFO  DGSHOTS SHOT 09_connections_selected top=connections_app |  |  
+12/01/26-09:43:06 INFO  DGSHOTS SHOT 10_connections_solved_one top=connections_app |  |  
+12/01/26-09:43:10 INFO  DGSHOTS SHOT 11_connections_one_away top=connections_app |  |  
+12/01/26-09:43:18 INFO  DGSHOTS SHOT 12_connections_long_titles top=connections_app |  |  
+12/01/26-09:43:24 INFO  DGSHOTS SHOT 13_strands_start top=strands_app |  |  
+12/01/26-09:43:28 INFO  DGSHOTS SHOT 14_strands_found top=strands_app |  |  
+12/01/26-09:43:32 INFO  DGSHOTS SHOT 15_strands_path top=strands_app |  |  
+12/01/26-09:43:36 INFO  DGSHOTS SHOT 16_strands_hint top=strands_app |  |  
+12/01/26-09:43:42 INFO  DGSHOTS SHOT 17_mini_start top=crossword_app |  |  
+12/01/26-09:43:46 INFO  DGSHOTS SHOT 18_mini_typed top=crossword_app |  |  
+12/01/26-09:43:50 INFO  DGSHOTS SHOT 19_mini_down top=crossword_app |  |  
+12/01/26-09:43:54 INFO  DGSHOTS SHOT 20_mini_check top=crossword_app |  |  
+12/01/26-09:43:58 INFO  DGSHOTS SHOT 21_mini_clues top=? | Clues |  
+12/01/26-09:44:04 INFO  DGSHOTS SHOT 22_after_mini top=? | KOReader |  
+12/01/26-09:44:09 INFO  DGSHOTS SHOT 23_daily_crossword top=crossword_app |  |  
+12/01/26-09:44:16 INFO  DGSHOTS SHOT 24_atlantic_start top=crossword_app |  |  
+12/01/26-09:44:20 INFO  DGSHOTS SHOT 25_atlantic_typed top=crossword_app |  |  
+ffi.findlib: webpdemux [2]
+ffi.load: libs/libwebpdemux.so.2
+12/01/26-09:44:26 INFO  DGSHOTS SHOT 26_foodguessr_start top=foodguessr_app |  |  
+12/01/26-09:44:30 INFO  DGSHOTS SHOT 27_foodguessr_typed top=foodguessr_app |  |  
+12/01/26-09:44:35 INFO  DGSHOTS SHOT 28_foodguessr_guess top=foodguessr_app |  |  
+ffi.findlib: turbojpeg [0.5.0]
+ffi.load: libs/libturbojpeg.so.0.5.0
+12/01/26-09:44:41 INFO  DGSHOTS SHOT 29_moreless_start top=moreless_app |  |  
+12/01/26-09:44:52 INFO  DGSHOTS SHOT 30_marveldle_typed top=marveldle_app |  |  
+12/01/26-09:44:58 INFO  DGSHOTS SHOT 31_wheretaken_start top=wheretaken_app |  |  
+12/01/26-09:45:03 INFO  DGSHOTS SHOT 32_wheretaken_guess top=wheretaken_app |  |  
+12/01/26-09:45:07 INFO  DGSHOTS SHOT 33_wheretaken_bonus top=wheretaken_app |  |  
+12/01/26-09:45:17 INFO  DGSHOTS SHOT 34_cuisinematch_start top=cuisinematch_app |  |  
+12/01/26-09:45:21 INFO  DGSHOTS SHOT 35_cuisinematch_second top=cuisinematch_app |  |  
+12/01/26-09:45:25 INFO  DGSHOTS SHOT 36_cuisinematch_night top=cuisinematch_app |  |  
+12/01/26-09:45:36 INFO  DGSHOTS SHOT 37_plateoff_start top=plateoff_app |  |  
+12/01/26-09:45:40 INFO  DGSHOTS SHOT 38_plateoff_result top=plateoff_app |  |  
+12/01/26-09:45:47 INFO  DGSHOTS SHOT 39_brandle_start top=brandle_app |  |  
+12/01/26-09:45:51 INFO  DGSHOTS SHOT 40_brandle_guesses top=brandle_app |  |  
+12/01/26-09:45:55 INFO  DGSHOTS SHOT 41_brandle_solved top=brandle_app |  |  
+12/01/26-09:46:02 INFO  DGSHOTS SHOT 42_costcodle_start top=costcodle_app |  |  
+12/01/26-09:46:06 INFO  DGSHOTS SHOT 43_costcodle_guesses top=costcodle_app |  |  
+12/01/26-09:46:14 INFO  DGSHOTS SHOT 44_sabacc_start top=sabacc_app | Sabacc |  
+12/01/26-09:46:18 INFO  DGSHOTS SHOT 45_sabacc_round2 top=sabacc_app | Sabacc |  
+12/01/26-09:46:24 INFO  DGSHOTS SHOT 46_endless_menu top=? | Endless modes |  
+12/01/26-09:46:32 INFO  DGSHOTS SHOT 47_costcodle_endless_solved top=costcodle_app |  |  
+12/01/26-09:46:38 INFO  DGSHOTS SHOT 48_costcodle_endless_next top=costcodle_app |  |  
+12/01/26-09:46:47 INFO  DGSHOTS SHOT 49_wordle_endless top=wordle_app |  |  
+12/01/26-09:46:53 INFO  DGSHOTS SHOT 50_connections_endless top=connections_app |  |  
+12/01/26-09:46:59 INFO  DGSHOTS SHOT 51_strands_endless top=strands_app |  |  
+12/01/26-09:47:05 INFO  DGSHOTS SHOT 52_mini_endless top=crossword_app |  |  
+12/01/26-09:47:12 INFO  DGSHOTS SHOT 53_daily_endless top=crossword_app |  |  
+12/01/26-09:47:19 INFO  DGSHOTS SHOT 54_foodguessr_endless top=foodguessr_app |  |  
+12/01/26-09:47:31 INFO  DGSHOTS SHOT 55_cuisinematch_endless top=cuisinematch_app |  |  
+12/01/26-09:47:38 INFO  DGSHOTS SHOT 56_atlantic_endless top=crossword_app |  |  
+12/01/26-09:47:42 INFO  DGSHOTS SHOT 57_atlantic_endless_menu top=? | The Atlantic · 2026-11-25 |  
+12/01/26-09:47:50 INFO  DGSHOTS SHOT 58_krillion_intro top=krillion_app |  |  
+12/01/26-09:47:54 INFO  DGSHOTS SHOT 59_krillion_preview top=krillion_app |  |  
+12/01/26-09:47:58 INFO  DGSHOTS SHOT 60_krillion_answer top=krillion_app |  |  
+12/01/26-09:48:02 INFO  DGSHOTS SHOT 61_krillion_result top=krillion_app |  |  
+12/01/26-09:48:09 INFO  DGSHOTS SHOT 62_krillion_symbols top=krillion_app |  |  
+12/01/26-09:48:13 INFO  DGSHOTS SHOT 63_krillion_miss top=krillion_app |  |  
+12/01/26-09:48:19 INFO  DGSHOTS SHOT 64_krillion_endless_intro top=krillion_app |  |  
+12/01/26-09:48:23 INFO  DGSHOTS SHOT 65_krillion_endless_result top=krillion_app |  |  
+12/01/26-09:48:30 INFO  DGSHOTS SHOT 66_krillion_rarity_question top=krillion_rarity |  |  
+12/01/26-09:48:34 INFO  DGSHOTS SHOT 67_krillion_rarity_answer top=krillion_rarity |  |  
+12/01/26-09:48:38 INFO  DGSHOTS krillion popularity load took 0 s 
+12/01/26-09:48:40 INFO  DGSHOTS SHOT 68_krillion_summary top=krillion_summary |  |  
+12/01/26-09:48:44 INFO  DGSHOTS SHOT 69_end top=? | KOReader |  
+12/01/26-09:48:46 INFO  DGSHOTS DONE 
+12/01/26-09:48:46 INFO  Preparing to quit UIManager 
+12/01/26-09:48:46 INFO  UIManager: No dialogs left to show 
+12/01/26-09:48:46 INFO  Tearing down UIManager with exit code: 0 
