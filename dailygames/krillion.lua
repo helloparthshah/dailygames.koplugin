@@ -277,35 +277,91 @@ function Ruler:draw(bb, x, y)
     bb:paintRect(bar_x, my - UI.px(1), math.floor(bar_w * 0.6), UI.px(3), zoneFor(depth).fg == UI.WHITE and UI.WHITE or UI.BLACK)
 end
 
---- The surface: sky, a wave line and a little boat (the intro screen).
-local Surface = UI.Board:extend {}
+--- The intro scene: a cross-section of the ocean. Sky with the sun and the
+-- boat, then the five zones darkening with depth, and a dotted dive line
+-- running down from the boat.
+local Ocean = UI.Board:extend {}
 
-function Surface:draw(bb, x, y)
-    local w, h = self.width, self.height
-    local sea = y + math.floor(h * 0.62)
-    bb:paintRect(x, sea, w, y + h - sea, UI.LIGHT)
-    -- waves
-    local t = UI.px(3)
-    local amp, len = UI.px(5), UI.px(36)
+local SCENE_ZONES = {
+    { name = "SUNLIGHT", depth = "0 m", bg = UI.WHITE, fg = UI.BLACK },
+    { name = "TWILIGHT", depth = "200 m", bg = UI.PALE, fg = UI.BLACK },
+    { name = "MIDNIGHT", depth = "1,000 m", bg = UI.LIGHT, fg = UI.BLACK },
+    { name = "ABYSSAL", depth = "4,000 m", bg = UI.MID, fg = UI.BLACK },
+    { name = "HADAL", depth = "6,000 m", bg = UI.DARK, fg = UI.WHITE },
+}
+
+function Ocean:setup()
+    self.sky = math.floor(self.height * 0.3)
+    self.band = math.floor((self.height - self.sky) / #SCENE_ZONES)
+    self.face = UI.fitFace({ "TWILIGHT ZONE" }, self.width * 0.4, math.min(self.band * 0.34, UI.px(26)), { bold = true })
+    self.depth_face = UI.fitFace({ "6,000 m" }, self.width * 0.22, math.min(self.band * 0.3, UI.px(22)))
+end
+
+function Ocean:draw(bb, x, y)
+    local w = self.width
+    local sea = y + self.sky
+    -- zones
+    for i, z in ipairs(SCENE_ZONES) do
+        local zy = sea + (i - 1) * self.band
+        local zh = i == #SCENE_ZONES and (y + self.height - zy) or self.band
+        bb:paintRect(x, zy, w, zh, z.bg)
+        local pad = UI.px(12)
+        UI.drawTextLeft(bb, self.face, z.name .. " ZONE", x + pad, zy + math.floor(zh * 0.18), math.floor(zh * 0.36), z.fg, true)
+        UI.drawText(bb, self.depth_face, z.depth, x + w - math.floor(w * 0.26), zy + math.floor(zh * 0.18),
+            math.floor(w * 0.24), math.floor(zh * 0.36), z.fg)
+    end
+    UI.drawBorder(bb, x, sea, w, y + self.height - sea, UI.px(2), UI.BLACK)
+    -- waves along the surface
+    local amp, len, t = UI.px(5), UI.px(30), UI.px(3)
     local px, py
     for i = 0, w, UI.px(3) do
         local wy = sea + math.floor(math.sin(i / len * 2 * math.pi) * amp)
         if px then UI.drawLine(bb, x + px, py, x + i, wy, t, UI.BLACK) end
         px, py = i, wy
     end
-    -- boat
-    local bx, bw = x + math.floor(w * 0.42), math.floor(w * 0.16)
-    local hull = sea - UI.px(4)
-    for i = 0, UI.px(14) do
-        bb:paintRect(bx + i, hull - i, bw - 2 * i, 1, UI.BLACK)
+    -- sun with rays
+    local sx, sy, sr = x + math.floor(w * 0.84), y + math.floor(self.sky * 0.36), math.floor(self.sky * 0.15)
+    UI.ringCircle(bb, sx, sy, sr, UI.px(3), UI.BLACK)
+    for k = 0, 7 do
+        local a = k * math.pi / 4
+        UI.drawLine(bb, sx + math.floor(math.cos(a) * sr * 1.35), sy + math.floor(math.sin(a) * sr * 1.35),
+            sx + math.floor(math.cos(a) * sr * 1.75), sy + math.floor(math.sin(a) * sr * 1.75), UI.px(3), UI.BLACK)
     end
-    local mast = bx + math.floor(bw * 0.45)
-    bb:paintRect(mast, hull - UI.px(60), UI.px(4), UI.px(46), UI.BLACK)
-    for i = 0, UI.px(16) do
-        bb:paintRect(mast + UI.px(4), hull - UI.px(60) + i, math.floor((UI.px(16) - i) * 1.4), 1, UI.BLACK)
+    -- the boat, floating on the waves: hull wider at the deck, a cabin, mast and flag
+    local bw = math.floor(w * 0.2)
+    local bx = x + math.floor(w * 0.5 - bw / 2)
+    local deck = sea - amp - UI.px(14)
+    local hull_h = UI.px(16)
+    for i = 0, hull_h do
+        local inset = math.floor(i * 0.9)
+        bb:paintRect(bx + inset, deck + i, bw - 2 * inset, 1, UI.BLACK)
     end
-    -- sun
-    UI.ringCircle(bb, x + math.floor(w * 0.82), y + math.floor(h * 0.22), UI.px(26), UI.px(3), UI.BLACK)
+    local cab_w, cab_h = math.floor(bw * 0.32), UI.px(18)
+    local cab_x = bx + math.floor(bw * 0.2)
+    bb:paintRect(cab_x, deck - cab_h, cab_w, cab_h, UI.BLACK)
+    bb:paintRect(cab_x + UI.px(5), deck - cab_h + UI.px(5), cab_w - UI.px(10), UI.px(7), UI.WHITE)
+    local mast = bx + math.floor(bw * 0.68)
+    local mast_h = math.floor(self.sky * 0.42)
+    bb:paintRect(mast, deck - mast_h, UI.px(4), mast_h, UI.BLACK)
+    local flag = UI.px(18)
+    for i = 0, flag do
+        bb:paintRect(mast + UI.px(4), deck - mast_h + i, math.floor((flag - math.abs(flag / 2 - i) * 2) * 1.2), 1, UI.BLACK)
+    end
+    -- the dive line: dashes from the boat to the bottom, ending in an arrow
+    local lx = bx + math.floor(bw / 2)
+    local bottom = y + self.height - UI.px(30)
+    local dash, gap = UI.px(14), UI.px(10)
+    local zone_at = function(yy)
+        local i = math.max(1, math.min(#SCENE_ZONES, math.floor((yy - sea) / self.band) + 1))
+        return SCENE_ZONES[i]
+    end
+    for yy = sea + UI.px(16), bottom - dash, dash + gap do
+        bb:paintRect(lx - UI.px(2), yy, UI.px(4), dash, zone_at(yy).fg)
+    end
+    local s = UI.px(14)
+    for i = 0, s do
+        bb:paintRect(lx - (s - i), bottom + i, 2 * (s - i) + 1, 1, zone_at(bottom).fg)
+    end
 end
 
 --- Time left, as a bar that drains.
@@ -426,20 +482,28 @@ function App:buildBody(width, height)
 
     if self.phase == "intro" then
         local nxt = #self.run.results + 1
-        local top = VerticalGroup:new { align = "center",
-            Surface:new { width = w, height = math.floor(height * 0.28) },
-            UI.span(10),
-            UI.text("KRILLION", w, { face = UI.fitFace({ "KRILLION" }, w * 0.8, UI.px(110), { bold = true, caps = true }), bold = true }),
+        local header = VerticalGroup:new { align = "center",
+            UI.text("KRILLION", w, { face = UI.fitFace({ "KRILLION" }, w * 0.7, UI.px(96), { bold = true, caps = true }), bold = true }),
             label("the daily dive", w),
-            UI.span(16),
+            UI.span(8),
             UI.text(nxt == 1 and "7 prompts · 25 seconds each · rarer answers sink deeper"
                 or string.format("Round %d of %d · %s m down so far", nxt, ROUNDS, commas(depth)), w, { face = "infofont" }),
+            UI.span(12),
+        }
+        local best = 0
+        for _, e in pairs(Krillion.history()) do best = math.max(best, (e.score or 0) * 10) end
+        local footer = VerticalGroup:new { align = "center",
             UI.span(10),
-            label("dive #" .. tostring(self.today.dayNumber), w),
+            UI.text("Plankton 10 · Schooler 30 · Rare 60 · Deep Cut 85 · Krillion 100", w, { face = "smallinfofont" }),
+            UI.span(6),
+            label("dive #" .. tostring(self.today.dayNumber) .. (best > 0 and (" · your best " .. commas(best) .. " m") or ""), w),
         }
         if not Krillion.timedRounds() then
-            table.insert(top, UI.text("Timer off: rounds have no time limit.", w, { face = "smallinfofont" }))
+            table.insert(footer, UI.text("Timer off: rounds have no time limit.", w, { face = "smallinfofont" }))
         end
+        local scene_h = height - header:getSize().h - footer:getSize().h - bottom:getSize().h - UI.px(24)
+        local top = VerticalGroup:new { align = "center", header,
+            Ocean:new { width = w, height = math.max(UI.px(240), scene_h) }, footer }
         return top, bottom
     end
 
