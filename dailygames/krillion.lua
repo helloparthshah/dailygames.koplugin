@@ -179,31 +179,119 @@ local SYMBOLS = {
     { { label = "ABC", value = "MODE", width = 1.5 }, { label = "space", value = " ", width = 6 }, "-", { label = "&", value = "&" } },
 }
 
---- Seven boxes, one per round: the points scored, shaded by how deep they went.
-local Track = UI.Board:extend {}
+-- look: krillion.io's descent, in grays ------------------------------------------
 
-function Track:setup()
-    self.gap = UI.px(6)
-    self.cell = math.floor((self.width - self.gap * (ROUNDS - 1)) / ROUNDS)
-    self.face = UI.fitFace({ "100" }, self.cell * 0.7, self.height * 0.5, { bold = true })
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
+
+local MAX_DEPTH = 7000 -- metres: a perfect 700-point dive
+-- ocean zones by depth (score x 10), lighter to darker as on the site
+local ZONES = {
+    { to = 200, name = "SUNLIGHT", bg = UI.WHITE, fg = UI.DARK },
+    { to = 1000, name = "TWILIGHT", bg = UI.PALE, fg = UI.DARK },
+    { to = 4000, name = "MIDNIGHT", bg = UI.LIGHT, fg = UI.BLACK },
+    { to = 6000, name = "ABYSSAL", bg = UI.MID, fg = UI.BLACK },
+    { to = MAX_DEPTH, name = "HADAL", bg = UI.DARK, fg = UI.WHITE },
+}
+
+local function zoneFor(depth)
+    for _, z in ipairs(ZONES) do if depth < z.to then return z end end
+    return ZONES[#ZONES]
 end
 
-function Track:draw(bb, x, y)
-    local results, current = self.app.run.results, self.app.round
-    for i = 1, ROUNDS do
-        local cx = x + (i - 1) * (self.cell + self.gap)
-        local r = results[i]
-        local bg, fg, label = UI.WHITE, UI.BLACK, ""
-        if r then
-            label = r.tier == "miss" and "✗" or tostring(r.score or 0)
-            if (r.score or 0) >= 60 then bg, fg = UI.BLACK, UI.WHITE
-            elseif (r.score or 0) > 0 then bg = UI.MID end
+--- "D E P T H": the site's letter-spaced capitals.
+local function spaced(s)
+    return (s:upper():gsub("(.)", "%1 "):gsub(" $", ""))
+end
+
+--- The depth ruler: zone bands, 1,000 m ticks, a dot where each round landed
+-- and an arrow at the current depth.
+local Ruler = UI.Board:extend {}
+
+function Ruler:setup()
+    self.face = UI.fitFace({ "MIDNIGHT" }, self.width * 0.8, UI.px(22), { bold = true })
+    self.tick_face = UI.fitFace({ "7k" }, self.width * 0.3, UI.px(18))
+end
+
+function Ruler:yFor(depth, y)
+    return y + math.floor(math.min(depth, MAX_DEPTH) / MAX_DEPTH * (self.height - 1))
+end
+
+function Ruler:draw(bb, x, y)
+    local bar_x, bar_w = x + math.floor(self.width * 0.3), math.ceil(self.width * 0.7)
+    local from = 0
+    for _, z in ipairs(ZONES) do
+        local y1, y2 = self:yFor(from, y), self:yFor(z.to, y)
+        bb:paintRect(bar_x, y1, bar_w, math.max(1, y2 - y1), z.bg)
+        if y2 - y1 > UI.px(40) then
+            UI.drawText(bb, self.face, z.name, bar_x, y1, bar_w, math.min(y2 - y1, UI.px(40)), z.fg, true)
         end
-        bb:paintRect(cx, y, self.cell, self.height, bg)
-        local thick = (i == current and not r) and UI.px(4) or UI.px(2)
-        UI.drawBorder(bb, cx, y, self.cell, self.height, thick, UI.BLACK)
-        if label ~= "" then UI.drawText(bb, self.face, label, cx, y, self.cell, self.height, fg, true) end
+        from = z.to
     end
+    UI.drawBorder(bb, bar_x, y, bar_w, self.height, UI.px(2), UI.BLACK)
+    for d = 1000, MAX_DEPTH - 1, 1000 do
+        local ty = self:yFor(d, y)
+        bb:paintRect(bar_x - UI.px(8), ty, UI.px(8), UI.px(2), UI.BLACK)
+        UI.drawText(bb, self.tick_face, math.floor(d / 1000) .. "k", x, ty - UI.px(10), bar_x - x - UI.px(10), UI.px(20), UI.BLACK)
+    end
+    -- where each round landed
+    local depth = 0
+    for _, r in ipairs(self.app.run.results) do
+        depth = depth + (r.score or 0) * 10
+        local dy = self:yFor(depth, y)
+        local cx = bar_x + math.floor(bar_w * 0.8)
+        UI.fillCircle(bb, cx, dy, UI.px(6), zoneFor(depth).fg == UI.WHITE and UI.WHITE or UI.BLACK)
+    end
+    -- you are here
+    local my = self:yFor(depth, y)
+    local s = UI.px(12)
+    for i = 0, s do
+        bb:paintRect(bar_x - UI.px(2) - i, my - (s - i), 1, 2 * (s - i) + 1, UI.BLACK)
+    end
+    bb:paintRect(bar_x, my - UI.px(1), math.floor(bar_w * 0.6), UI.px(3), zoneFor(depth).fg == UI.WHITE and UI.WHITE or UI.BLACK)
+end
+
+--- The surface: sky, a wave line and a little boat (the intro screen).
+local Surface = UI.Board:extend {}
+
+function Surface:draw(bb, x, y)
+    local w, h = self.width, self.height
+    local sea = y + math.floor(h * 0.62)
+    bb:paintRect(x, sea, w, y + h - sea, UI.LIGHT)
+    -- waves
+    local t = UI.px(3)
+    local amp, len = UI.px(5), UI.px(36)
+    local px, py
+    for i = 0, w, UI.px(3) do
+        local wy = sea + math.floor(math.sin(i / len * 2 * math.pi) * amp)
+        if px then UI.drawLine(bb, x + px, py, x + i, wy, t, UI.BLACK) end
+        px, py = i, wy
+    end
+    -- boat
+    local bx, bw = x + math.floor(w * 0.42), math.floor(w * 0.16)
+    local hull = sea - UI.px(4)
+    for i = 0, UI.px(14) do
+        bb:paintRect(bx + i, hull - i, bw - 2 * i, 1, UI.BLACK)
+    end
+    local mast = bx + math.floor(bw * 0.45)
+    bb:paintRect(mast, hull - UI.px(60), UI.px(4), UI.px(46), UI.BLACK)
+    for i = 0, UI.px(16) do
+        bb:paintRect(mast + UI.px(4), hull - UI.px(60) + i, math.floor((UI.px(16) - i) * 1.4), 1, UI.BLACK)
+    end
+    -- sun
+    UI.ringCircle(bb, x + math.floor(w * 0.82), y + math.floor(h * 0.22), UI.px(26), UI.px(3), UI.BLACK)
+end
+
+--- Time left, as a bar that drains.
+local TimerBar = UI.Board:extend {}
+
+function TimerBar:draw(bb, x, y)
+    local app = self.app
+    UI.drawBorder(bb, x, y, self.width, self.height, UI.px(2), UI.BLACK)
+    if not app.deadline then return end
+    local left = math.max(0, app.deadline - os.time())
+    local fill = math.floor((self.width - UI.px(4)) * left / ANSWER_SECS)
+    bb:paintRect(x + UI.px(2), y + UI.px(2), fill, self.height - UI.px(4), left <= 5 and UI.BLACK or UI.MID)
 end
 
 --- The answer being typed, in a box with a cursor.
@@ -276,47 +364,24 @@ end
 
 function App:buildBody(width, height)
     local w = math.floor(width * 0.94)
-    local track = Track:new { width = w, height = UI.px(44), app = self }
-    local info = UI.text(string.format("Score %d  ·  depth %d m", self:score(), self:score() * 10), w,
-        { face = "smallinfofont" })
-    local top = VerticalGroup:new { align = "center", track, UI.span(4), info, UI.span(14) }
-    local bottom = VerticalGroup:new { align = "center" }
+    local depth = self:score() * 10
+    local zone = zoneFor(depth)
     local function buttons(row) return ButtonTable:new { width = w, show_parent = self, buttons = { row } } end
-    local function big(text, h, opts)
-        local f, lines = UI.fitLines(text, w, h, 5, opts)
-        return UI.text(table.concat(lines, "\n"), w, { face = f, bold = opts and opts.bold })
+    local function label(text, cw) return UI.text(spaced(text), cw, { face = "smallinfofont", bold = true }) end
+    local function big(text, cw, h, opts)
+        local f, lines = UI.fitLines(text, cw, h, 5, opts)
+        return UI.text(table.concat(lines, "\n"), cw, { face = f, bold = opts and opts.bold })
     end
 
+    -- bottom controls first, so the ruler can fill the space above them
+    local bottom = VerticalGroup:new { align = "center" }
     if self.phase == "intro" then
         local nxt = #self.run.results + 1
-        table.insert(top, big(nxt == 1 and "Seven prompts, 25 seconds each." or
-            string.format("Continue from round %d of %d.", nxt, ROUNDS), UI.px(120), { bold = true }))
-        table.insert(top, UI.span(10))
-        table.insert(top, UI.text("Name anything that fits. Rarer answers dive deeper and score more.", w,
-            { face = "infofont" }))
-        if not Krillion.timedRounds() then
-            table.insert(top, UI.text("(Timer off: rounds have no time limit.)", w, { face = "smallinfofont" }))
-        end
-        table.insert(bottom, buttons { { text = nxt == 1 and "Dive" or "Continue", callback = function()
-            self:startRound(nxt)
-        end } })
+        table.insert(bottom, buttons { { text = nxt == 1 and "▼  Begin descent  ▼" or "▼  Keep diving  ▼",
+            callback = function() self:startRound(nxt) end } })
     elseif self.phase == "preview" then
-        local prompt = self.today.prompts[self.round]
-        table.insert(top, UI.text(string.format("Round %d of %d", self.round, ROUNDS), w, { bold = true }))
-        table.insert(top, UI.span(20))
-        table.insert(top, big(prompt.text, height * 0.4, { bold = true }))
         table.insert(bottom, buttons { { text = "Start now", callback = function() self:openAnswer() end } })
     elseif self.phase == "answer" then
-        local prompt = self.today.prompts[self.round]
-        local left = self.deadline and math.max(0, self.deadline - os.time())
-        table.insert(top, UI.text(string.format("Round %d of %d%s", self.round, ROUNDS,
-            left and string.format("  ·  %d s", left) or ""), w, { bold = true }))
-        table.insert(top, UI.span(6))
-        table.insert(top, big(prompt.text, UI.px(130), { bold = true }))
-        table.insert(top, UI.span(10))
-        table.insert(top, AnswerBox:new { width = w, height = UI.px(90), app = self })
-        table.insert(top, UI.span(4))
-        table.insert(top, self:statusLine(w))
         table.insert(bottom, buttons {
             { text = "Pass", callback = function() self:pass() end },
             { text = "Submit", callback = function() self:submit(false) end },
@@ -328,26 +393,88 @@ function App:buildBody(width, height)
             on_key = function(k) self:onKey(k) end,
         })
     elseif self.phase == "result" then
-        local r = self.result
-        if r.tier == "miss" then
-            table.insert(top, big("No echo", UI.px(80), { bold = true }))
-            if r.answer and r.answer ~= "" then table.insert(top, UI.text(r.answer, w, { face = "infofont" })) end
-            if r.rejectionReason then table.insert(top, UI.text(r.rejectionReason, w, { face = "smallinfofont" })) end
-            table.insert(top, UI.text("0 points", w, { bold = true }))
-        else
-            table.insert(top, big(r.answer or "", UI.px(110), { bold = true }))
-            table.insert(top, UI.span(8))
-            table.insert(top, big(string.format("%s  +%d", tierLabel(r), r.score or 0), UI.px(60), { bold = true }))
-            if r.quip and r.quip ~= "" then
-                table.insert(top, UI.span(10))
-                table.insert(top, UI.text(r.quip, w, { face = "infofont" }))
-            end
-        end
         local last = #self.run.results >= ROUNDS
-        table.insert(bottom, buttons { { text = last and "Surface" or "Next prompt ›", callback = function()
+        table.insert(bottom, buttons { { text = last and "▲  Surface  ▲" or "▼  Next prompt  ▼", callback = function()
             if last then self:finish() else self:startRound(#self.run.results + 1) end
         end } })
     end
+
+    if self.phase == "intro" then
+        local nxt = #self.run.results + 1
+        local top = VerticalGroup:new { align = "center",
+            Surface:new { width = w, height = math.floor(height * 0.28) },
+            UI.span(10),
+            big("KRILLION", w, UI.px(90), { bold = true }),
+            label("the daily dive", w),
+            UI.span(16),
+            UI.text(nxt == 1 and "7 prompts · 25 seconds each · rarer answers sink deeper"
+                or string.format("Round %d of %d · %d m down so far", nxt, ROUNDS, depth), w, { face = "infofont" }),
+            UI.span(10),
+            label("dive #" .. tostring(self.today.dayNumber), w),
+        }
+        if not Krillion.timedRounds() then
+            table.insert(top, UI.text("Timer off: rounds have no time limit.", w, { face = "smallinfofont" }))
+        end
+        return top, bottom
+    end
+
+    -- the dive: main column on the left, depth ruler on the right
+    local gap = UI.px(12)
+    local ruler_w = math.floor(w * 0.2)
+    local mw = w - ruler_w - gap
+    local main = VerticalGroup:new { align = "left",
+        label(string.format("depth %d m · score %d", depth, self:score()), mw),
+        label("the " .. zone.name:lower() .. " zone", mw),
+        UI.span(16),
+    }
+    if self.phase == "preview" or self.phase == "answer" then
+        local prompt = self.today.prompts[self.round]
+        table.insert(main, label(string.format("prompt %d / %d", self.round, ROUNDS), mw))
+        table.insert(main, UI.span(6))
+        table.insert(main, big(prompt.text, mw, self.phase == "preview" and height * 0.35 or UI.px(130), { bold = true }))
+        table.insert(main, UI.span(12))
+        if self.phase == "preview" then
+            table.insert(main, UI.text("get ready…", mw, { face = "infofont" }))
+        else
+            if self.deadline then
+                table.insert(main, TimerBar:new { width = mw, height = UI.px(16), app = self })
+                table.insert(main, UI.text(string.format("%d s", math.max(0, self.deadline - os.time())), mw,
+                    { face = "smallinfofont", bold = true }))
+                table.insert(main, UI.span(6))
+            end
+            table.insert(main, AnswerBox:new { width = mw, height = UI.px(90), app = self })
+            table.insert(main, UI.span(4))
+            table.insert(main, self:statusLine(mw))
+        end
+    elseif self.phase == "result" then
+        local r = self.result
+        local gain = (r.score or 0) * 10
+        table.insert(main, label(gain > 0 and string.format("▼ sank %d m", gain) or "no echo", mw))
+        table.insert(main, UI.span(10))
+        if r.tier == "miss" then
+            table.insert(main, big(r.answer and r.answer ~= "" and r.answer or "No answer", mw, UI.px(90), { bold = true }))
+            if r.rejectionReason then table.insert(main, UI.text(r.rejectionReason, mw, { face = "infofont" })) end
+            table.insert(main, label("miss · 0", mw))
+        else
+            table.insert(main, big(r.answer or "", mw, UI.px(110), { bold = true }))
+            table.insert(main, UI.span(10))
+            -- the tier, shaded by how deep it is
+            local s = r.score or 0
+            local bg, fg = UI.WHITE, UI.BLACK
+            if s >= 60 then bg, fg = UI.BLACK, UI.WHITE elseif s >= 30 then bg = UI.LIGHT end
+            table.insert(main, UI.text(string.format("%s  +%d", tierLabel(r), s), mw,
+                { face = "tfont", bold = true, bg = bg, fg = fg }))
+            if r.quip and r.quip ~= "" then
+                table.insert(main, UI.span(12))
+                table.insert(main, UI.text(r.quip, mw, { face = "infofont" }))
+            end
+        end
+    end
+    local ruler_h = math.max(UI.px(200), height - bottom:getSize().h - UI.px(20))
+    local top = HorizontalGroup:new { align = "top",
+        main, HorizontalSpan:new { width = gap },
+        Ruler:new { width = ruler_w, height = ruler_h, app = self },
+    }
     return top, bottom
 end
 

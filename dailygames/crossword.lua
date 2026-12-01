@@ -51,14 +51,16 @@ function Grid:draw(bb, x, y)
             if not cell.answer then
                 bb:paintRect(cx, cy, s, s, UI.BLACK)
             else
+                -- black is only for blocks: the selected square is white with a
+                -- thick frame, the rest of the word light gray
                 local bg, fg = UI.WHITE, UI.BLACK
-                if idx == st.cursor then
-                    bg, fg = UI.BLACK, UI.WHITE
-                elseif in_word[idx] then
-                    bg = UI.LIGHT
-                end
+                if in_word[idx] and idx ~= st.cursor then bg = UI.LIGHT end
                 bb:paintRect(cx, cy, s, s, bg)
                 UI.drawBorder(bb, cx, cy, s + line, s + line, line, UI.MID)
+                if idx == st.cursor then
+                    local t = math.max(UI.px(3), math.floor(s * 0.09))
+                    UI.drawBorder(bb, cx + line, cy + line, s - line, s - line, t, UI.BLACK)
+                end
                 if cell.label then
                     local pad = math.max(1, math.floor(s * 0.06))
                     UI.drawTextLeft(bb, self.label_face, cell.label, cx + pad, cy + pad,
@@ -70,7 +72,7 @@ function Grid:draw(bb, x, y)
                         s - math.floor(s * 0.12), fg, true)
                 end
                 if app.wrong[idx] then
-                    UI.cornerMark(bb, cx, cy, s, math.floor(s * 0.3), idx == st.cursor and UI.WHITE or UI.BLACK)
+                    UI.cornerMark(bb, cx, cy, s, math.floor(s * 0.3), UI.BLACK)
                 end
             end
         end
@@ -125,7 +127,7 @@ local Crossword = UI.FullscreenApp:extend {
     name = "crossword_app",
     help_text = [[Tap a square to select it. Tap it again (or the clue bar) to switch between Across and Down.
 
-The selected square is black; the rest of the current word is gray. Letters move forward through the word as you type.
+The selected square has a thick black frame; the rest of the current word is gray. Black squares are blocks. Letters move forward through the word as you type.
 
 ‹ and › jump to the previous or next clue. Check marks wrong letters with a black corner triangle; they clear when you change them.]],
 }
