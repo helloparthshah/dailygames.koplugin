@@ -70,6 +70,25 @@ local rounds = A.rarityRounds(d1); assert(#rounds == 10)
 local seen = {}
 for _, r in ipairs(rounds) do seen[r.answer.tier] = true end
 assert(seen.krillion and seen.plankton and seen.rare, "tiers are spread out")
+-- never the same answer twice: tiny tiers, duplicates across prompts, small dives
+for seed = 1, 200 do
+    math.randomseed(seed)
+    local rs = A.rarityRounds(d1)
+    local texts = {}
+    for _, r in ipairs(rs) do
+        local k = A.normalize(r.answer.answer)
+        assert(not texts[k], "repeat " .. k .. " with seed " .. seed); texts[k] = true
+    end
+    assert(#rs == 10)
+end
+local dup = { prompts = {
+    { id = "p1", text = "A", answers = { { answer = "Paris", tier = "plankton", score = 10 }, { answer = "Lyon", tier = "krillion", score = 100 } } },
+    { id = "p2", text = "B", answers = { { answer = "paris!", tier = "rare", score = 60 }, { answer = "Nice", tier = "schooler", score = 30 } } } } }
+for seed = 1, 50 do
+    math.randomseed(seed)
+    local rs = A.rarityRounds(dup)
+    assert(#rs == 3, "a small dive gives as many rounds as it has unique answers: " .. #rs)
+end
 assert(A.rarityPoints("rare", "rare") == 2 and A.rarityPoints("deepcut", "rare") == 1 and A.rarityPoints("plankton", "krillion") == 0)
 STORE["krillion_archive/dates"] = { day = os.date("%Y-%m-%d"), dates = { "2026-11-30" } }
 plug:onDailyGamesKrillionRarity(); local ra = top(); assert(ra._name == "krillion_rarity", tostring(ra._name))

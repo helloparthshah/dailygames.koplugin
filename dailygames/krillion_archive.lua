@@ -260,14 +260,20 @@ function Archive.dive(date, full)
     return dive
 end
 
---- A random saved dive (full: with every answer, skipping very large days).
-function Archive.randomDive(full)
+--- A random saved dive (full: with every answer, skipping very large days),
+-- avoiding the dates in `avoid` while others are left.
+function Archive.randomDive(full, avoid)
     local dates, err = Archive.dates()
     if not dates then return nil, err end
+    local skip = {}
+    for _, d in ipairs(avoid or {}) do skip[d] = true end
+    local pool = {}
+    for _, d in ipairs(dates) do if not skip[d] then pool[#pool + 1] = d end end
+    if #pool == 0 then pool = dates end
     math.randomseed(os.time())
     for _ = 1, 6 do
         local dive
-        dive, err = Archive.dive(dates[math.random(#dates)], full)
+        dive, err = Archive.dive(pool[math.random(#pool)], full)
         if dive then return dive end
     end
     return nil, err
@@ -289,37 +295,48 @@ local RANK = {}
 for i, t in ipairs(GUESS_TIERS) do RANK[t.id] = i end
 local ROUNDS = 10
 
---- 10 rounds from a dive: tiers spread evenly, each answer from a random prompt.
+local function shuffle(list)
+    for i = #list, 2, -1 do
+        local j = math.random(i)
+        list[i], list[j] = list[j], list[i]
+    end
+    return list
+end
+
+--- 10 rounds from a dive, tiers spread as evenly as the dive allows. Never
+-- the same answer twice (by its folded text, across all prompts).
 function Archive.rarityRounds(dive)
-    local by_tier = {}
+    local by_tier, seen = {}, {}
     for _, p in ipairs(dive.prompts) do
         for _, a in ipairs(p.answers) do
-            if RANK[a.tier] then
+            local key = Archive.normalize(a.answer)
+            if RANK[a.tier] and key ~= "" and not seen[key] then
+                seen[key] = true
                 by_tier[a.tier] = by_tier[a.tier] or {}
                 table.insert(by_tier[a.tier], { prompt = p, answer = a })
             end
         end
     end
     local tiers = {}
-    for _, t in ipairs(GUESS_TIERS) do if by_tier[t.id] then tiers[#tiers + 1] = t.id end end
-    local rounds, used = {}, {}
-    for i = 1, ROUNDS do
-        local tier = tiers[(i - 1) % #tiers + 1]
-        local pool = by_tier[tier]
-        local pick
-        for _ = 1, 10 do
-            pick = pool[math.random(#pool)]
-            if not used[pick] then break end
+    for _, t in ipairs(GUESS_TIERS) do
+        if by_tier[t.id] then
+            shuffle(by_tier[t.id])
+            tiers[#tiers + 1] = t.id
         end
-        used[pick] = true
-        rounds[i] = pick
     end
-    -- shuffle so the tiers don't come in order
-    for i = #rounds, 2, -1 do
-        local j = math.random(i)
-        rounds[i], rounds[j] = rounds[j], rounds[i]
+    -- take one from each tier in turn; a tier that runs out drops out
+    local rounds, k = {}, 0
+    while #rounds < ROUNDS and #tiers > 0 do
+        k = k % #tiers + 1
+        local pick = table.remove(by_tier[tiers[k]])
+        if pick then
+            rounds[#rounds + 1] = pick
+        else
+            table.remove(tiers, k)
+            k = k - 1
+        end
     end
-    return rounds
+    return shuffle(rounds)
 end
 
 --- Points for a guess: 2 for the exact tier, 1 for a neighbour, else 0.
@@ -358,7 +375,7 @@ function Rarity:score()
     return n
 end
 
-function Rarity:isOver() return #self.guesses >= ROUNDS and self.round > ROUNDS end
+function Rarity:isOver() return self.round > #self.rounds end
 function Rarity:isComplete() return self:isOver() end
 
 function Rarity:buildBody(width, height)
@@ -368,7 +385,7 @@ function Rarity:buildBody(width, height)
     local bottom = VerticalGroup:new { align = "center" }
     if self:isOver() then
         table.insert(top, label("GUESS THE RARITY"))
-        table.insert(top, UI.text(string.format("%d / %d", self:score(), ROUNDS * 2), w,
+        table.insert(top, UI.text(string.format("%d / %d", self:score(), #self.rounds * 2), w,
             { face = UI.fitFace({ "20 / 20" }, w * 0.5, UI.px(90), { bold = true }), bold = true }))
         local lines = {}
         for i, r in ipairs(self.rounds) do
@@ -382,7 +399,7 @@ function Rarity:buildBody(width, height)
     end
     local r = self.rounds[self.round]
     local answered = self.guesses[self.round]
-    table.insert(top, label(string.format("ROUND %d / %d  ·  SCORE %d", self.round, ROUNDS, self:score())))
+    table.insert(top, label(string.format("ROUND %d / %d  ·  SCORE %d", self.round, #self.rounds, self:score())))
     table.insert(top, UI.span(12))
     table.insert(top, UI.text(r.prompt.text, w, { face = "infofont" }))
     table.insert(top, UI.span(16))
@@ -402,7 +419,7 @@ function Rarity:buildBody(width, height)
             table.insert(top, UI.text("Deepest answer that day: " .. deep, w, { face = "smallinfofont" }))
         end
         table.insert(bottom, ButtonTable:new { width = w, show_parent = self, buttons = { {
-            { text = self.round >= ROUNDS and "See score" or "Next ›", callback = function()
+            { text = self.round >= #self.rounds and "See score" or "Next ›", callback = function()
                 self.round = self.round + 1
                 self:refresh()
             end },
@@ -426,7 +443,13 @@ function Rarity:guess(tier)
 end
 
 function Archive.launchRarity()
-    local dive, err, crash = UI.withBusy("Fetching a past dive…", function() return Archive.randomDive(false) end)
+    local recent = Store.get("krillion_archive/rarity_recent") or {}
+    local dive, err, crash = UI.withBusy("Fetching a past dive…", function() return Archive.randomDive(false, recent) end)
+    if dive then
+        table.insert(recent, 1, dive.date)
+        while #recent > 5 do table.remove(recent) end
+        Store.set("krillion_archive/rarity_recent", recent)
+    end
     if not dive then return UI.error("Couldn't load a past Krillion dive.\n" .. tostring(err or crash)) end
     UIManager:show(Rarity:new { dive = dive, rounds = Archive.rarityRounds(dive), on_next = Archive.launchRarity })
 end
