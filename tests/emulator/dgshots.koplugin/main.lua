@@ -119,6 +119,23 @@ local STEPS = {
     end,
     function() shot("connections_one_away") end,
     function() closeAllGames() end,
+    -- long category titles (as in Connections #1393) must fit their banners
+    function() mod("connections").launch(today) end,
+    function()
+        local app = top()
+        local long = { "Round and flat things with a hole in the middle", 'Words before "town" in U.S. geographic nicknames' }
+        for i, t in ipairs(long) do
+            local c = app.categories[i == 1 and 1 or 4]
+            app.by_title[c.title] = nil
+            c.title = t
+            app.by_title[t] = c
+        end
+        app.state.solved, app.state.remaining = {}, {}
+        app:revealRest()
+        app:refresh()
+    end,
+    function() shot("connections_long_titles") end,
+    function() closeAllGames() end,
 
     -- Strands: find the first theme word, then start a path, then a hint
     function() mod("strands").launch(today) end,

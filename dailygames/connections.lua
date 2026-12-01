@@ -38,8 +38,6 @@ function Board:setup()
     self.rows = GROUP_SIZE
     self.card_h = math.floor((self.height - self.gap * (self.rows - 1)) / self.rows)
     self.card_w = math.floor((self.width - self.gap * (GROUP_SIZE - 1)) / GROUP_SIZE)
-    self.title_face = UI.fitFace({ "MMMMMMMMMMMMMMMMMMMM" }, self.width * 0.9, self.card_h * 0.32, { bold = true })
-    self.words_face = UI.fitFace({ "MMMMMMMMMMMMMMMMMMMMMMMMM" }, self.width * 0.9, self.card_h * 0.26)
     -- One face for every card, big enough for short words, small enough that
     -- every word fits in at most two lines.
     local inner_w, inner_h = self.card_w * 0.88, self.card_h * 0.34
@@ -60,6 +58,15 @@ function Board:cardRect(i)
     return col * (self.card_w + self.gap), row * (self.card_h + self.gap), self.card_w, self.card_h
 end
 
+--- Text fitted into w x h (shrinking, at most max_lines lines), centred in the board's width.
+function Board:drawLines(bb, text, x, y, w, h, max_lines, bold, color)
+    local f, lines = UI.fitLines(text, w, h, max_lines, { bold = bold })
+    local lh = math.floor(h / #lines)
+    for i, line in ipairs(lines) do
+        UI.drawText(bb, f, line, x, y + (i - 1) * lh, self.width, lh, color, bold)
+    end
+end
+
 function Board:draw(bb, x, y)
     local app = self.app
     local st = app.state
@@ -70,9 +77,13 @@ function Board:draw(bb, x, y)
         local by = y + (r - 1) * (self.card_h + self.gap)
         bb:paintRect(x, by, self.width, self.card_h, style.bg)
         UI.drawBorder(bb, x, by, self.width, self.card_h, UI.px(2), UI.BLACK)
-        local half = math.floor(self.card_h / 2)
-        UI.drawText(bb, self.title_face, cat.title:upper(), x, by + UI.px(4), self.width, half, style.fg, true)
-        UI.drawText(bb, self.words_face, table.concat(cat.words, ", "), x, by + half - UI.px(4), self.width, half, style.fg)
+        -- long titles shrink and wrap (up to two lines) to stay inside the banner
+        local pad = UI.px(6)
+        local title_h = math.floor(self.card_h * 0.58)
+        local words_h = self.card_h - title_h - 2 * pad
+        local tw = self.width * 0.92
+        self:drawLines(bb, cat.title:upper(), x, by + pad, tw, title_h, 2, true, style.fg)
+        self:drawLines(bb, table.concat(cat.words, ", "), x, by + pad + title_h, tw, words_h, 1, false, style.fg)
     end
     -- cards
     local inner_w = self.card_w * 0.88
