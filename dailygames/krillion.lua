@@ -485,7 +485,7 @@ function App:buildBody(width, height)
         local nxt = #self.run.results + 1
         local header = VerticalGroup:new { align = "center",
             UI.text("KRILLION", w, { face = UI.fitFace({ "KRILLION" }, w * 0.7, UI.px(96), { bold = true, caps = true }), bold = true }),
-            label("the daily dive", w),
+            label(self.archive and "practice · a past dive" or "the daily dive", w),
             UI.span(8),
             UI.text(nxt == 1 and "7 prompts · 25 seconds each · rarer answers sink deeper"
                 or string.format("Round %d of %d · %s m down so far", nxt, ROUNDS, commas(depth)), w, { face = "infofont" }),
@@ -497,7 +497,8 @@ function App:buildBody(width, height)
             UI.span(10),
             UI.text("Plankton 10 · Schooler 30 · Rare 60 · Deep Cut 85 · Krillion 100", w, { face = "smallinfofont" }),
             UI.span(6),
-            label("dive #" .. tostring(self.today.dayNumber) .. (best > 0 and (" · your best " .. commas(best) .. " m") or ""), w),
+            label(self.archive and ("dive #" .. tostring(self.today.dayNumber) .. " · " .. tostring(self.today.date))
+                or ("dive #" .. tostring(self.today.dayNumber) .. (best > 0 and (" · your best " .. commas(best) .. " m") or "")), w),
         }
         if not Krillion.timedRounds() then
             table.insert(footer, UI.text("Timer off: rounds have no time limit.", w, { face = "smallinfofont" }))
