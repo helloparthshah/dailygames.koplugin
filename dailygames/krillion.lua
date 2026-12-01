@@ -433,7 +433,7 @@ function App:buildBody(width, height)
             label("the daily dive", w),
             UI.span(16),
             UI.text(nxt == 1 and "7 prompts · 25 seconds each · rarer answers sink deeper"
-                or string.format("Round %d of %d · %d m down so far", nxt, ROUNDS, depth), w, { face = "infofont" }),
+                or string.format("Round %d of %d · %s m down so far", nxt, ROUNDS, commas(depth)), w, { face = "infofont" }),
             UI.span(10),
             label("dive #" .. tostring(self.today.dayNumber), w),
         }
@@ -450,7 +450,7 @@ function App:buildBody(width, height)
     local avail = height - bottom:getSize().h - UI.px(20)
     local function column(prompt_h)
         local main = VerticalGroup:new { align = "left",
-            label(string.format("depth %d m", depth), mw),
+            label("depth " .. commas(depth) .. " m", mw),
             label(string.format("score %d", self:score()), mw),
             label(zone.name:lower() .. " zone", mw),
             UI.span(16),
@@ -477,7 +477,7 @@ function App:buildBody(width, height)
         elseif self.phase == "result" then
             local r = self.result
             local gain = (r.score or 0) * 10
-            table.insert(main, label(gain > 0 and string.format("▼ sank %d m", gain) or "no echo", mw))
+            table.insert(main, label(gain > 0 and "▼ sank " .. commas(gain) .. " m" or "no echo", mw))
             table.insert(main, UI.span(10))
             if r.tier == "miss" then
                 table.insert(main, big(r.answer and r.answer ~= "" and r.answer or "No answer", mw, UI.px(100), { bold = true }, 2))
