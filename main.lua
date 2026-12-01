@@ -28,6 +28,7 @@ local Crossword = require("dailygames/crossword")
 local FoodGuessr = require("dailygames/foodguessr")
 local FoodModes = require("dailygames/foodmodes")
 local Krillion = require("dailygames/krillion")
+local KrillionArchive = require("dailygames/krillion_archive")
 local Marveldle = require("dailygames/marveldle")
 local MoreLess = require("dailygames/moreless")
 local Sabacc = require("dailygames/sabacc")
@@ -79,7 +80,8 @@ local GAMES = {
     -- Offline: no puzzle to fetch, so it starts without Wi-Fi.
     { id = "sabacc", event = "Sabacc", text = _("Sabacc"), offline = true, launch = function() Sabacc.launch() end },
     -- Krillion stays last (it has its own submenu).
-    { id = "krillion", event = "Krillion", text = _("Krillion"), launch = function() Krillion.play() end },
+    { id = "krillion", event = "Krillion", text = _("Krillion"), launch = function() Krillion.play() end,
+      endless = function() Krillion.launchEndless() end },
 }
 
 local KRILLION = GAMES[#GAMES]
@@ -93,6 +95,9 @@ for __, game in ipairs(GAMES) do
             text = game.text .. _(" (endless)"), short = game.short or game.text, launch = game.endless })
     end
 end
+-- practice games with no daily version
+table.insert(ENDLESS, { id = "krillion_rarity", event = "KrillionRarity", text = _("Krillion: guess the rarity"),
+    short = _("Krillion rarity"), launch = function() KrillionArchive.launchRarity() end })
 
 -- Store progress key for each game (see each game's progressKey()).
 local PROGRESS_KEY = {

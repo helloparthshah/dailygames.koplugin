@@ -18,6 +18,7 @@ local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 
+local Archive = require("dailygames/krillion_archive")
 local Http = require("dailygames/http")
 local Store = require("dailygames/store")
 local UI = require("dailygames/ui")
@@ -418,7 +419,7 @@ function App:getTitle()
     return "Krillion #" .. tostring(self.today.dayNumber)
 end
 
-function App:save() Store.set("krillion/current", self.run) end
+function App:save() Store.set(self.store_key or "krillion/current", self.run) end
 
 function App:score() return sumScore(self.run.results) end
 
@@ -673,12 +674,7 @@ function App:submit(final)
         return self:setStatus("Type an answer first.")
     end
     self.busy = true
-    local res, code, err = UI.withBusy("Sonar ping…", function()
-        return Api.submit {
-            date = self.today.date, promptId = prompt.id, answer = text,
-            previewCorrection = not final, playerId = Krillion.playerId(), runId = self.run.runId,
-        }
-    end)
+    local res, code, err = self:check(prompt, text, final)
     self.busy = false
     local expired = self.deadline and os.time() >= self.deadline
     if code == 403 then
@@ -713,6 +709,23 @@ function App:submit(final)
     end
 end
 
+--- Asks krillion.io about an answer (an archived dive checks its saved sheet instead).
+function App:check(prompt, text, final)
+    if self.archive then
+        local sheet = self.archive.prompts[self.round]
+        local hit, near = Archive.judge(sheet, text)
+        if hit then return { accepted = true, tier = hit.tier, score = hit.score, answer = hit.answer }, 200 end
+        if near and not final then return { correction = near.answer }, 200 end
+        return { accepted = false, rejectionReason = "Not on that day's answer sheet." }, 200
+    end
+    return UI.withBusy("Sonar ping…", function()
+        return Api.submit {
+            date = self.today.date, promptId = prompt.id, answer = text,
+            previewCorrection = not final, playerId = Krillion.playerId(), runId = self.run.runId,
+        }
+    end)
+end
+
 function App:miss(i, answer, receipt, reason)
     local prompt = self.today.prompts[i]
     return {
@@ -738,6 +751,7 @@ end
 --- Reports the finished day (with receipts, so it counts on the leaderboard) and saves it.
 function App:finish()
     self:stopTimers()
+    if self.archive then return self:finishArchive() end
     local run = self.run
     local score = sumScore(run.results)
     local player = Krillion.playerId()
@@ -789,7 +803,39 @@ function App:finish()
     Krillion.showSummary(run.date, entry, self.today.resetsAt, false)
 end
 
+--- An archived dive ends locally: nothing is sent to krillion.io or saved to history.
+function App:finishArchive()
+    local run = self.run
+    local tiers = {}
+    for _, r in ipairs(run.results) do table.insert(tiers, r.tier) end
+    local entry = { dayNumber = run.dayNumber, score = sumScore(run.results), tiers = tiers, results = run.results }
+    Store.set(self.store_key, nil)
+    if self[1] then self:onClose() end
+    Krillion.showSummary(run.date, entry, nil, false, { archive = self.archive, on_next = self.on_next })
+end
+
 Krillion.App = App -- exposed for tests
+
+--- Endless: a random past dive from krilliongame.com's archive, scored locally.
+-- An unfinished one is resumed.
+function Krillion.launchEndless()
+    local key = "krillion/endless_current"
+    local saved = Store.get(key)
+    local date = type(saved) == "table" and saved.date
+    local dive, err, crash = UI.withBusy("Fetching a past dive…", function()
+        if date then return Archive.dive(date, true) end
+        return Archive.randomDive(true)
+    end)
+    if not dive then return UI.error("Couldn't load a past Krillion dive.\n" .. tostring(err or crash)) end
+    local today = { date = dive.date, dayNumber = dive.dayNumber, prompts = {} }
+    for i, p in ipairs(dive.prompts) do today.prompts[i] = { id = p.id, text = p.text } end
+    local run = (type(saved) == "table" and saved.date == dive.date) and saved
+        or { date = dive.date, dayNumber = dive.dayNumber, runId = uuid4(), results = {} }
+    local app = App:new { today = today, run = run, archive = dive, store_key = key,
+        on_next = function() Store.set(key, nil); Krillion.launchEndless() end }
+    app:resume()
+    if not app.closed then UIManager:show(app) end
+end
 
 function Krillion.play()
     local today, err = UI.withBusy("Diving to krillion.io…", Api.today)
@@ -945,15 +991,23 @@ local Summary = UI.FullscreenApp:extend {
 }
 
 function Summary:getTitle() return "Krillion #" .. tostring(self.entry.dayNumber) end
+function Summary:isComplete() return self.on_next ~= nil end -- endless: offers "Next puzzle ›"
 
 function Summary:setup()
-    self.stats = Krillion.answerStats(self.date, self.entry)
+    self.stats = not self.archive and Krillion.answerStats(self.date, self.entry) or nil
     self.share = Krillion.shareText(self.entry)
 end
 
 function Summary:showRound(i)
     local r = self.entry.results[i]
-    UIManager:show(InfoMessage:new { text = Krillion.roundDetails(r, self.stats and self.stats[r.promptId]) })
+    local text = Krillion.roundDetails(r, self.stats and self.stats[r.promptId])
+    local sheet = self.archive and self.archive.prompts[i]
+    if sheet then
+        for _, a in ipairs(sheet.answers) do
+            if a.tier == "krillion" then text = text .. "\n\nDeepest answer: " .. a.answer; break end
+        end
+    end
+    UIManager:show(InfoMessage:new { text = text })
 end
 
 function Summary:copyShare()
@@ -999,11 +1053,12 @@ function Summary:buildBody(width, height)
     table.insert(top, UI.span(4))
 
     local row = { { text = "Copy share text", callback = function() self:copyShare() end } }
-    if self.date == Krillion.today() then
+    if self.date == Krillion.today() and not self.archive then
         table.insert(row, { text = "Reset today's dive", callback = function() self:resetDive() end })
     end
     local bottom = VerticalGroup:new { align = "center",
-        UI.text(self.stats and "Tap a round for top answers" or "Tap a round for details", w, { face = "smallinfofont" }),
+        UI.text(self.stats and "Tap a round for top answers" or self.archive and "Tap a round for the deepest answer"
+            or "Tap a round for details", w, { face = "smallinfofont" }),
         UI.span(4),
         ButtonTable:new { width = w, show_parent = self, buttons = { row } },
     }
@@ -1017,8 +1072,11 @@ function Summary:buildBody(width, height)
     return VerticalGroup:new { align = "center", top, log }, bottom
 end
 
-function Krillion.showSummary(date, entry, resets_at, already)
-    UIManager:show(Summary:new { date = date, entry = entry, resets_at = resets_at, already = already })
+--- opts (endless): { archive = the dive's sheet, on_next = start another }
+function Krillion.showSummary(date, entry, resets_at, already, opts)
+    opts = opts or {}
+    UIManager:show(Summary:new { date = date, entry = entry, resets_at = resets_at, already = already,
+        archive = opts.archive, on_next = opts.on_next })
 end
 
 --- Today's puzzle date as krillion.io counts it (new dive at midnight US Eastern,

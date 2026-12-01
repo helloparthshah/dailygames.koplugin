@@ -31,6 +31,7 @@ Every game has a ☰ menu with **How to play** and **Restart puzzle**.
 - **Wordle, Connections, Strands, The Mini, Daily Crossword:** a random past NYT puzzle from the archive (no subscription needed).
 - **FoodGuessr:** the site's Quick Play, five random dishes.
 - **Costcodle:** a random item from earlier days.
+- **Krillion:** a random past dive, plus **Krillion: guess the rarity** (see a real answer, guess its tier). Both use the archive of past dives saved by [krilliongame.com](https://krilliongame.com/krillion-answers/), an unofficial fan site, and are scored on your device: nothing is sent to krillion.io, and they don't count toward your Krillion history.
 - **Cuisine Match:** FoodGuessr's own random game.
 - **The Atlantic:** a random puzzle from the last two weeks.
 
@@ -80,7 +81,7 @@ Rules adapted from [*Sabacc: Corellian Spike*](https://outerrimsabaccleague.com/
 
 ## Disclaimer
 
-This is an unofficial fan project. It is not affiliated with or endorsed by The New York Times, The Atlantic, Amuse Labs, Krillion, Costcodle, FoodGuessr, Teuteuf Games, Less Games, Marveldle, Capitalle, Lucasfilm or the Outer Rim Sabacc League. All puzzles, images and game data belong to their owners and are fetched from their public sites each day; nothing is bundled with the plugin. Sabacc is a fan-made game: its cards and screen are drawn by the plugin. Krillion, More/Less and Marveldle answers are checked by their sites' servers, as in their web games. Please support the original games.
+This is an unofficial fan project. It is not affiliated with or endorsed by The New York Times, The Atlantic, Amuse Labs, Krillion, Costcodle, FoodGuessr, Teuteuf Games, Less Games, Marveldle, Capitalle, krilliongame.com, Lucasfilm or the Outer Rim Sabacc League. All puzzles, images and game data belong to their owners and are fetched from their public sites each day; nothing is bundled with the plugin. Sabacc is a fan-made game: its cards and screen are drawn by the plugin. Krillion, More/Less and Marveldle answers are checked by their sites' servers, as in their web games. Krillion practice modes are scored locally from krilliongame.com's saved answer sheets, which may differ from krillion.io. Please support the original games.
 
 ## Feedback
 

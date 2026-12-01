@@ -319,6 +319,18 @@ local STEPS = {
     function() local app = top(); app:stopTimers(); app:pass() end,
     function() shot("krillion_miss") end,
     function() closeAllGames() end,
+    -- Krillion practice from the krilliongame.com archive (real data)
+    function() mod("krillion").launchEndless() end,
+    function() shot("krillion_endless_intro") end,
+    function() local app = top(); app:startRound(1); app:openAnswer()
+        app.input = app.archive.prompts[1].answers[2].answer; app:submit(false) end,
+    function() shot("krillion_endless_result") end,
+    function() closeAllGames() end,
+    function() mod("krillion_archive").launchRarity() end,
+    function() shot("krillion_rarity_question") end,
+    function() local app = top(); app:guess("rare") end,
+    function() shot("krillion_rarity_answer") end,
+    function() closeAllGames() end,
     -- Krillion summary with today's real top answers (a ~2.5 MB download)
     function()
         local K = mod("krillion")
