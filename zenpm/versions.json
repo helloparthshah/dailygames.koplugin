@@ -1,6 +1,19 @@
 {
   "releases": [
     {
+      "tag_name": "v1.23.0",
+      "name": "v1.23.0",
+      "prerelease": false,
+      "assets": [
+        {
+          "name": "dailygames.koplugin.zip",
+          "url": "https://github.com/helloparthshah/dailygames.koplugin/releases/download/v1.23.0/dailygames.koplugin.zip",
+          "size": 143896,
+          "digest": "sha256:b5866bd03a098aa7b0d8693c1be1821d66979a6b1d7378b276afd197a04cf0e5"
+        }
+      ]
+    },
+    {
       "tag_name": "v1.22.0",
       "name": "v1.22.0",
       "prerelease": false,
