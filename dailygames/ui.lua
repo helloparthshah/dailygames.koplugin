@@ -293,7 +293,8 @@ function UI.text(text, width, opts)
     return TextBoxWidget:new {
         text = text,
         width = width,
-        face = Font:getFace(opts.face or "smallinfofont", opts.size),
+        -- opts.face: a font name, or a face from UI.fitFace / UI.fitLines
+        face = type(opts.face) == "table" and opts.face or Font:getFace(opts.face or "smallinfofont", opts.size),
         bold = opts.bold,
         alignment = opts.alignment or "center",
         fgcolor = opts.fg or UI.BLACK,

@@ -284,13 +284,23 @@ local STEPS = {
     function() closeTop() end,
     function() closeAllGames() end,
 
-    -- Krillion (open only)
+    -- Krillion: intro, preview, typing (nothing is sent to krillion.io), a
+    -- sample result and a miss, then the symbols keyboard
     function() mod("krillion").play() end,
     function() shot("krillion_intro") end,
-    function() local w = top(); if w.ok_callback then UIManager:close(w); w.ok_callback() end end,
+    function() top():startRound(1) end,
     function() shot("krillion_preview") end,
-    function() end, function() end, function() end,
+    function() local app = top(); app:openAnswer(); for ch in ("RUGBY"):gmatch(".") do app:onKey(ch) end end,
     function() shot("krillion_answer") end,
+    function() local app = top(); app:stopTimers()
+        app:record { promptId = app.today.prompts[1].id, promptText = app.today.prompts[1].text, answer = "Eton wall game",
+            tier = "krillion", score = 100, quip = "Its St Andrew's Day match hasn't seen a goal since 1909." } end,
+    function() shot("krillion_result") end,
+    function() local app = top(); app:startRound(2) end,
+    function() local app = top(); app:openAnswer(); app:onKey("MODE"); for _, k in ipairs { "1", "9", "8", "4" } do app:onKey(k) end end,
+    function() shot("krillion_symbols") end,
+    function() local app = top(); app:stopTimers(); app:pass() end,
+    function() shot("krillion_miss") end,
     function() closeAllGames() end,
     -- Krillion summary with today's real top answers (a ~2.5 MB download)
     function()
@@ -302,19 +312,6 @@ local STEPS = {
         log("krillion popularity load took " .. (os.time() - t0) .. " s")
     end,
     function() shot("krillion_summary") end,
-    function() closeAllGames() end,
-    function()
-        local K = mod("krillion")
-        local t0 = os.time()
-        local found, err = K.findDeepest(K.today(), 7)
-        local n = 0
-        for _ in pairs(found or {}) do n = n + 1 end
-        log("krillion deepest: " .. n .. " found in " .. (os.time() - t0) .. " s " .. tostring(err or ""))
-        local e = { dayNumber = 0, score = 0, results = {} }
-        for i = 1, 7 do e.results[i] = { promptId = "p" .. i, promptText = "Prompt " .. i, answer = "", tier = "miss", score = 0 } end
-        K.showSummary(K.today(), e, nil, false)
-    end,
-    function() shot("krillion_deepest") end,
     function() closeAllGames() end,
     function() shot("end") end,
 }

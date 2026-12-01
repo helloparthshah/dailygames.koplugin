@@ -8,14 +8,14 @@ same API as the web game:
                             -> { accepted, tier, score, answer, quip, receipt, correction, rejectionReason }
   POST /api/today/complete  { date, playerId, score, record, runId, receipts } -> { betterThan, ... }
 
-The game runs as a sequence of dialogs (prompt preview, answer box with a
-countdown, result), so it works well with the on-screen keyboard.
+The dive is one full-screen app: intro, a short prompt preview, the answer
+screen (drawn keyboard and countdown), and each round's result. The day's
+summary is a scrollable text view.
 ]]
 
 local ConfirmBox = require("ui/widget/confirmbox")
 local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
-local InputDialog = require("ui/widget/inputdialog")
 local TextViewer = require("ui/widget/textviewer")
 local UIManager = require("ui/uimanager")
 
@@ -162,216 +162,326 @@ function Krillion.history()
     return Store.get("krillion/history", {})
 end
 
-local Game = {}
-Game.__index = Game
+-- the dive: one full-screen app ---------------------------------------------------
 
-function Krillion.play()
-    local today, err = UI.withBusy("Diving to krillion.io…", Api.today)
-    if not today then
-        UI.error("Couldn't load today's Krillion.\n" .. tostring(err))
-        return
-    end
-    local self = setmetatable({ today = today }, Game)
-    self:start()
+local ButtonTable = require("ui/widget/buttontable")
+local VerticalGroup = require("ui/widget/verticalgroup")
+
+local LETTERS = {
+    UI.QWERTY[1], UI.QWERTY[2],
+    { "Z", "X", "C", "V", "B", "N", "M", { label = "'", value = "'" }, { label = "⌫", value = "DEL", width = 1.5 } },
+    { { label = "123", value = "MODE", width = 1.5 }, { label = "space", value = " ", width = 6 }, "-", { label = "&", value = "&" } },
+}
+local SYMBOLS = {
+    { "1", "2", "3", "4", "5", "6", "7", "8", "9", "0" },
+    { ".", ",", "!", "?", "(", ")", "/", ":", "#", "+" },
+    { "@", "$", "%", "\"", "*", "=", { label = "é", value = "é" }, { label = "ü", value = "ü" }, { label = "⌫", value = "DEL", width = 1.5 } },
+    { { label = "ABC", value = "MODE", width = 1.5 }, { label = "space", value = " ", width = 6 }, "-", { label = "&", value = "&" } },
+}
+
+--- Seven boxes, one per round: the points scored, shaded by how deep they went.
+local Track = UI.Board:extend {}
+
+function Track:setup()
+    self.gap = UI.px(6)
+    self.cell = math.floor((self.width - self.gap * (ROUNDS - 1)) / ROUNDS)
+    self.face = UI.fitFace({ "100" }, self.cell * 0.7, self.height * 0.5, { bold = true })
 end
 
-function Game:save()
-    Store.set("krillion/current", self.run)
-end
-
-function Game:start()
-    local today = self.today
-    local done = Krillion.history()[today.date]
-    if done then
-        Krillion.showSummary(today.date, done, today.resetsAt, true)
-        return
-    end
-
-    local run = Store.get("krillion/current")
-    if not (type(run) == "table" and run.date == today.date and type(run.results) == "table") then
-        run = { date = today.date, dayNumber = today.dayNumber, runId = uuid4(), results = {} }
-    end
-    self.run = run
-
-    -- A round left open last time: resume if time remains (or untimed), else it's a miss.
-    if run.active_round then
-        local i = run.active_round
-        if not run.deadline or os.time() < run.deadline then
-            UIManager:show(ConfirmBox:new {
-                text = string.format("Resume round %d of %d?", i, ROUNDS),
-                ok_text = "Resume",
-                ok_callback = function() self:openAnswer(i, run.deadline) end,
-            })
-            return
+function Track:draw(bb, x, y)
+    local results, current = self.app.run.results, self.app.round
+    for i = 1, ROUNDS do
+        local cx = x + (i - 1) * (self.cell + self.gap)
+        local r = results[i]
+        local bg, fg, label = UI.WHITE, UI.BLACK, ""
+        if r then
+            label = r.tier == "miss" and "✗" or tostring(r.score or 0)
+            if (r.score or 0) >= 60 then bg, fg = UI.BLACK, UI.WHITE
+            elseif (r.score or 0) > 0 then bg = UI.MID end
         end
-        self:record(self:miss(i, run.draft), true)
+        bb:paintRect(cx, y, self.cell, self.height, bg)
+        local thick = (i == current and not r) and UI.px(4) or UI.px(2)
+        UI.drawBorder(bb, cx, y, self.cell, self.height, thick, UI.BLACK)
+        if label ~= "" then UI.drawText(bb, self.face, label, cx, y, self.cell, self.height, fg, true) end
     end
+end
 
-    if #run.results >= ROUNDS then
-        self:finish()
-        return
-    end
+--- The answer being typed, in a box with a cursor.
+local AnswerBox = UI.Board:extend {}
 
-    local nxt = #run.results + 1
-    local text
-    if nxt == 1 then
-        text = string.format("Krillion #%s\n\nSeven prompts, %d seconds each.\n"
-            .. "Name anything that fits. Rarer answers dive deeper and score more.\n\nReady?",
-            tostring(today.dayNumber), ANSWER_SECS)
+function AnswerBox:setup()
+    self.face = UI.fitFace({ "Llanfairpwllgwyngyll" }, self.width * 0.9, self.height * 0.5)
+end
+
+function AnswerBox:draw(bb, x, y)
+    UI.drawBorder(bb, x, y, self.width, self.height, UI.px(4), UI.BLACK)
+    local text = self.app.input
+    if text == "" then
+        UI.drawText(bb, self.face, "Your answer", x, y, self.width, self.height, UI.MID)
     else
-        text = string.format("Krillion #%s\n\nContinue from round %d of %d?\nScore so far: %d",
-            tostring(today.dayNumber), nxt, ROUNDS, sumScore(run.results))
+        local f, lines = UI.fitLines(text .. "▏", self.width * 0.92, self.height * 0.8, 2)
+        local lh = math.floor(self.height * 0.8 / math.max(#lines, 1))
+        local top = y + math.floor((self.height - lh * #lines) / 2)
+        for li, line in ipairs(lines) do
+            UI.drawText(bb, f, line, x, top + (li - 1) * lh, self.width, lh, UI.BLACK)
+        end
     end
-    UIManager:show(ConfirmBox:new {
-        text = text,
-        ok_text = nxt == 1 and "Dive" or "Continue",
-        ok_callback = function() self:startRound(nxt) end,
-    })
 end
 
-function Game:startRound(i)
-    local prompt = self.today.prompts[i]
-    if not prompt then return end
+local App = UI.FullscreenApp:extend {
+    name = "krillion_app",
+    help_text = [[Seven prompts, 25 seconds each. Name anything that fits: the rarer your answer, the deeper you dive and the more it scores.
 
-    local opened = false
-    local function open()
-        if opened then return end
-        opened = true
-        local deadline = Krillion.timedRounds() and (os.time() + ANSWER_SECS) or nil
-        self.run.active_round, self.run.deadline, self.run.draft = i, deadline, nil
+One in a Krillion 100 · Deep Cut 85 · Rare 60 · Schooler 30 · Too Clever 15 · Plankton 10 · Miss 0
+
+Type with the keyboard (123 for digits and symbols) and tap Submit. If krillion.io thinks you meant something else, it fills that in: Submit again to confirm. Answers are checked by krillion.io.
+
+The boxes at the top show each round's points: black for 60 or more, gray for fewer, ✗ for a miss.]],
+}
+
+function App:setup()
+    self.phase = self.phase or "intro"
+    self.input = self.input or ""
+    self.symbols = false
+end
+
+function App:getTitle()
+    return "Krillion #" .. tostring(self.today.dayNumber)
+end
+
+function App:save() Store.set("krillion/current", self.run) end
+
+function App:score() return sumScore(self.run.results) end
+
+function App:menuItems()
+    return { {
+        text = Krillion.timedRounds() and "Turn off the 25 s timer" or "Turn on the 25 s timer",
+        callback = function() Krillion.setTimedRounds(not Krillion.timedRounds()) end,
+    } }
+end
+
+function App:stopTimers()
+    if self.tick then UIManager:unschedule(self.tick) self.tick = nil end
+    if self.auto then UIManager:unschedule(self.auto) self.auto = nil end
+end
+
+function App:onExit()
+    self:stopTimers()
+    -- leaving mid-round keeps it open: it resumes (or misses, if time ran out) next time
+    if self.phase == "answer" and self.run.active_round == self.round then
+        self.run.draft = self.input
         self:save()
-        self:openAnswer(i, deadline)
     end
-
-    UIManager:show(InfoMessage:new {
-        text = string.format("Round %d of %d\n\n%s", i, ROUNDS, prompt.text),
-        timeout = PREVIEW_SECS,
-        dismiss_callback = open,
-    })
-    UIManager:scheduleIn(PREVIEW_SECS + 0.5, open)
 end
 
-local function roundTitle(i, deadline)
-    if not deadline then
-        return string.format("Round %d of %d", i, ROUNDS)
-    end
-    return string.format("Round %d of %d  ·  %d s", i, ROUNDS, math.max(0, deadline - os.time()))
-end
-
-function Game:openAnswer(i, deadline)
-    local prompt = self.today.prompts[i]
-    local dialog, tick
-    local busy, closed = false, false
-
-    local function closeDialog()
-        if closed then return end
-        closed = true
-        if tick then UIManager:unschedule(tick) end
-        dialog._round_finished = true
-        UIManager:close(dialog)
+function App:buildBody(width, height)
+    local w = math.floor(width * 0.94)
+    local track = Track:new { width = w, height = UI.px(44), app = self }
+    local info = UI.text(string.format("Score %d  ·  depth %d m", self:score(), self:score() * 10), w,
+        { face = "smallinfofont" })
+    local top = VerticalGroup:new { align = "center", track, UI.span(4), info, UI.span(14) }
+    local bottom = VerticalGroup:new { align = "center" }
+    local function buttons(row) return ButtonTable:new { width = w, show_parent = self, buttons = { row } } end
+    local function big(text, h, opts)
+        local f, lines = UI.fitLines(text, w, h, 5, opts)
+        return UI.text(table.concat(lines, "\n"), w, { face = f, bold = opts and opts.bold })
     end
 
-    local function submit(final)
-        if busy or closed then return end
-        local text = trim(dialog:getInputText()):sub(1, MAX_ANSWER_LENGTH)
-        if text == "" then
-            if final then
-                closeDialog()
-                self:record(self:miss(i))
-            else
-                toast("Type an answer first.")
+    if self.phase == "intro" then
+        local nxt = #self.run.results + 1
+        table.insert(top, big(nxt == 1 and "Seven prompts, 25 seconds each." or
+            string.format("Continue from round %d of %d.", nxt, ROUNDS), UI.px(120), { bold = true }))
+        table.insert(top, UI.span(10))
+        table.insert(top, UI.text("Name anything that fits. Rarer answers dive deeper and score more.", w,
+            { face = "infofont" }))
+        if not Krillion.timedRounds() then
+            table.insert(top, UI.text("(Timer off: rounds have no time limit.)", w, { face = "smallinfofont" }))
+        end
+        table.insert(bottom, buttons { { text = nxt == 1 and "Dive" or "Continue", callback = function()
+            self:startRound(nxt)
+        end } })
+    elseif self.phase == "preview" then
+        local prompt = self.today.prompts[self.round]
+        table.insert(top, UI.text(string.format("Round %d of %d", self.round, ROUNDS), w, { bold = true }))
+        table.insert(top, UI.span(20))
+        table.insert(top, big(prompt.text, height * 0.4, { bold = true }))
+        table.insert(bottom, buttons { { text = "Start now", callback = function() self:openAnswer() end } })
+    elseif self.phase == "answer" then
+        local prompt = self.today.prompts[self.round]
+        local left = self.deadline and math.max(0, self.deadline - os.time())
+        table.insert(top, UI.text(string.format("Round %d of %d%s", self.round, ROUNDS,
+            left and string.format("  ·  %d s", left) or ""), w, { bold = true }))
+        table.insert(top, UI.span(6))
+        table.insert(top, big(prompt.text, UI.px(130), { bold = true }))
+        table.insert(top, UI.span(10))
+        table.insert(top, AnswerBox:new { width = w, height = UI.px(90), app = self })
+        table.insert(top, UI.span(4))
+        table.insert(top, self:statusLine(w))
+        table.insert(bottom, buttons {
+            { text = "Pass", callback = function() self:pass() end },
+            { text = "Submit", callback = function() self:submit(false) end },
+        })
+        table.insert(bottom, UI.span(8))
+        table.insert(bottom, UI.Keyboard:new {
+            width = w, height = UI.px(64) * 4,
+            rows = self.symbols and SYMBOLS or LETTERS,
+            on_key = function(k) self:onKey(k) end,
+        })
+    elseif self.phase == "result" then
+        local r = self.result
+        if r.tier == "miss" then
+            table.insert(top, big("No echo", UI.px(80), { bold = true }))
+            if r.answer and r.answer ~= "" then table.insert(top, UI.text(r.answer, w, { face = "infofont" })) end
+            if r.rejectionReason then table.insert(top, UI.text(r.rejectionReason, w, { face = "smallinfofont" })) end
+            table.insert(top, UI.text("0 points", w, { bold = true }))
+        else
+            table.insert(top, big(r.answer or "", UI.px(110), { bold = true }))
+            table.insert(top, UI.span(8))
+            table.insert(top, big(string.format("%s  +%d", tierLabel(r), r.score or 0), UI.px(60), { bold = true }))
+            if r.quip and r.quip ~= "" then
+                table.insert(top, UI.span(10))
+                table.insert(top, UI.text(r.quip, w, { face = "infofont" }))
             end
+        end
+        local last = #self.run.results >= ROUNDS
+        table.insert(bottom, buttons { { text = last and "Surface" or "Next prompt ›", callback = function()
+            if last then self:finish() else self:startRound(#self.run.results + 1) end
+        end } })
+    end
+    return top, bottom
+end
+
+--- Decides where to pick up: a round left open, the next round, or the end.
+function App:resume()
+    local run = self.run
+    if run.active_round then
+        if not run.deadline or os.time() < run.deadline then
+            self.round, self.deadline, self.input = run.active_round, run.deadline, run.draft or ""
+            self.phase = "answer"
+            self:startTimer()
             return
         end
-
-        busy = true
-        local res, code, err = UI.withBusy("Sonar ping…", function()
-            return Api.submit {
-                date = self.today.date, promptId = prompt.id, answer = text,
-                previewCorrection = not final, playerId = Krillion.playerId(), runId = self.run.runId,
-            }
-        end)
-        busy = false
-        local expired = deadline and os.time() >= deadline
-
-        if code == 403 then
-            closeDialog()
-            UI.error("krillion.io refused the request (403). Try again later.")
-        elseif not res or code ~= 200 then
-            if final or expired then
-                closeDialog()
-                self:record(self:miss(i, text, nil, "Signal lost."))
-            else
-                toast("Signal lost (" .. tostring(err or code) .. "). Resend.")
-            end
-        elseif res.correction and not final and not expired then
-            dialog:setInputText(res.correction)
-            toast("Did you mean \"" .. res.correction .. "\"? Submit again to confirm.")
-        elseif res.accepted and res.tier then
-            closeDialog()
-            local tier = TIERS[res.tier]
-            self:record {
-                promptId = prompt.id, promptText = prompt.text, rawAnswer = text,
-                answer = res.answer or text, tier = res.tier,
-                score = res.score or (tier and tier.score) or 0,
-                quip = res.quip, receipt = res.receipt,
-            }
-        elseif final or expired then
-            closeDialog()
-            self:record(self:miss(i, text, res.receipt, res.rejectionReason))
-        else
-            toast((res.rejectionReason or ("\"" .. text .. "\": no echo.")) .. " Try again.")
-        end
+        self:record(self:miss(run.active_round, run.draft), true)
     end
-
-    dialog = InputDialog:new {
-        title = roundTitle(i, deadline),
-        description = prompt.text,
-        input = self.run.draft or "",
-        input_hint = "Your answer",
-        buttons = { {
-            { text = "Pass", callback = function() closeDialog(); self:record(self:miss(i)) end },
-            { text = "Submit", is_enter_default = true, callback = function() submit(false) end },
-        } },
-    }
-
-    -- Leaving the dialog any other way keeps the round open (it resumes or misses next time).
-    local orig_close = dialog.onCloseWidget
-    dialog.onCloseWidget = function(this, ...)
-        closed = true
-        if tick then UIManager:unschedule(tick) end
-        if not this._round_finished and self.run.active_round == i then
-            local ok, txt = pcall(this.getInputText, this)
-            if ok then
-                self.run.draft = txt
-                self:save()
-            end
-        end
-        if orig_close then return orig_close(this, ...) end
-    end
-
-    if deadline then
-        tick = function()
-            if closed then return end
-            local left = deadline - os.time()
-            if left <= 0 then
-                if busy then UIManager:scheduleIn(0.5, tick) else submit(true) end
-                return
-            end
-            -- Update the countdown every 5 s, then every second near the end (e-ink friendly).
-            if dialog.title_bar and dialog.title_bar.setTitle and (left <= 10 or left % 5 == 0) then
-                pcall(dialog.title_bar.setTitle, dialog.title_bar, roundTitle(i, deadline))
-            end
-            UIManager:scheduleIn(1, tick)
-        end
-        UIManager:scheduleIn(1, tick)
-    end
-
-    UIManager:show(dialog)
-    dialog:onShowKeyboard()
+    if #run.results >= ROUNDS then return self:finish() end
+    self.phase = "intro"
 end
 
-function Game:miss(i, answer, receipt, reason)
+function App:startRound(i)
+    self:stopTimers()
+    self.round, self.phase, self.status = i, "preview", ""
+    self:refresh()
+    self.auto = function()
+        self.auto = nil
+        if self.phase == "preview" and self.round == i and not self.closed then self:openAnswer() end
+    end
+    UIManager:scheduleIn(PREVIEW_SECS, self.auto)
+end
+
+function App:openAnswer()
+    if self.auto then UIManager:unschedule(self.auto) self.auto = nil end
+    self.deadline = Krillion.timedRounds() and (os.time() + ANSWER_SECS) or nil
+    self.run.active_round, self.run.deadline, self.run.draft = self.round, self.deadline, nil
+    self:save()
+    self.phase, self.input, self.symbols, self.status = "answer", "", false, ""
+    self:refresh()
+    self:startTimer()
+end
+
+--- Redraws the countdown every 5 s, then every second for the last 10 (e-ink friendly).
+function App:startTimer()
+    if not self.deadline then return end
+    self.tick = function()
+        self.tick = nil
+        if self.closed or self.phase ~= "answer" then return end
+        local left = self.deadline - os.time()
+        if left <= 0 then
+            if self.busy then self.tick = function() self:startTimer() end; UIManager:scheduleIn(0.5, self.tick)
+            else self:submit(true) end
+            return
+        end
+        if left <= 10 or left % 5 == 0 then self:refresh() end
+        self:startTimer()
+    end
+    UIManager:scheduleIn(1, self.tick)
+end
+
+function App:onKey(k)
+    if self.phase ~= "answer" then return end
+    if k == "MODE" then
+        self.symbols = not self.symbols
+    elseif k == "DEL" then
+        self.input = self.input:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
+    elseif #self.input < MAX_ANSWER_LENGTH then
+        local ch = k
+        if k:match("^%u$") then
+            -- capitalise the first letter of each word, lower case after
+            local prev = self.input:sub(-1)
+            ch = (self.input == "" or prev == " " or prev == "-") and k or k:lower()
+        end
+        if not (ch == " " and (self.input == "" or self.input:sub(-1) == " ")) then
+            self.input = self.input .. ch
+        end
+    end
+    self.status = ""
+    self:refresh()
+end
+
+function App:pass()
+    self:stopTimers()
+    self:record(self:miss(self.round))
+end
+
+function App:submit(final)
+    if self.busy or self.phase ~= "answer" then return end
+    local prompt = self.today.prompts[self.round]
+    local text = trim(self.input):sub(1, MAX_ANSWER_LENGTH)
+    if text == "" then
+        if final then return self:pass() end
+        return self:setStatus("Type an answer first.")
+    end
+    self.busy = true
+    local res, code, err = UI.withBusy("Sonar ping…", function()
+        return Api.submit {
+            date = self.today.date, promptId = prompt.id, answer = text,
+            previewCorrection = not final, playerId = Krillion.playerId(), runId = self.run.runId,
+        }
+    end)
+    self.busy = false
+    local expired = self.deadline and os.time() >= self.deadline
+    if code == 403 then
+        self:stopTimers()
+        self.phase = "intro"
+        self:refresh()
+        UI.error("krillion.io refused the request (403). Try again later.")
+    elseif not res or code ~= 200 then
+        if final or expired then
+            self:stopTimers()
+            self:record(self:miss(self.round, text, nil, "Signal lost."))
+        else
+            self:setStatus("Signal lost (" .. tostring(err or code) .. "). Submit again.")
+        end
+    elseif res.correction and not final and not expired then
+        self.input = res.correction
+        self:setStatus("Did you mean \"" .. res.correction .. "\"? Submit again to confirm.")
+    elseif res.accepted and res.tier then
+        self:stopTimers()
+        local tier = TIERS[res.tier]
+        self:record {
+            promptId = prompt.id, promptText = prompt.text, rawAnswer = text,
+            answer = res.answer or text, tier = res.tier,
+            score = res.score or (tier and tier.score) or 0,
+            quip = res.quip, receipt = res.receipt,
+        }
+    elseif final or expired then
+        self:stopTimers()
+        self:record(self:miss(self.round, text, res.receipt, res.rejectionReason))
+    else
+        self:setStatus((res.rejectionReason or ("\"" .. text .. "\": no echo.")) .. " Try again.")
+    end
+end
+
+function App:miss(i, answer, receipt, reason)
     local prompt = self.today.prompts[i]
     return {
         promptId = prompt.id, promptText = prompt.text, rawAnswer = answer, answer = answer,
@@ -379,7 +489,7 @@ function Game:miss(i, answer, receipt, reason)
     }
 end
 
-function Game:record(result, silent)
+function App:record(result, silent)
     local run = self.run
     if #run.results >= ROUNDS then return end
     for _, r in ipairs(run.results) do
@@ -389,42 +499,13 @@ function Game:record(result, silent)
     run.active_round, run.deadline, run.draft = nil, nil, nil
     self:save()
     if silent then return end
-
-    local total = sumScore(run.results)
-    local lines = {}
-    if result.tier == "miss" then
-        table.insert(lines, "No echo. 0 points.")
-        if result.answer and result.answer ~= "" then
-            table.insert(lines, "Your answer: " .. result.answer)
-        end
-        if result.rejectionReason then table.insert(lines, result.rejectionReason) end
-    else
-        table.insert(lines, result.answer)
-        table.insert(lines, string.format("%s  +%d", tierLabel(result), result.score))
-        if result.quip and result.quip ~= "" then
-            table.insert(lines, "")
-            table.insert(lines, result.quip)
-        end
-    end
-    table.insert(lines, "")
-    table.insert(lines, string.format("Score %d  ·  depth %d m", total, total * 10))
-
-    local is_last = #run.results >= ROUNDS
-    UIManager:show(ConfirmBox:new {
-        text = table.concat(lines, "\n"),
-        ok_text = is_last and "Surface" or "Next prompt",
-        cancel_text = "Later",
-        ok_callback = function()
-            if is_last then self:finish() else self:startRound(#run.results + 1) end
-        end,
-        cancel_callback = function()
-            if is_last then self:finish() end
-        end,
-    })
+    self.result, self.phase, self.status = result, "result", ""
+    self:refresh()
 end
 
 --- Reports the finished day (with receipts, so it counts on the leaderboard) and saves it.
-function Game:finish()
+function App:finish()
+    self:stopTimers()
     local run = self.run
     local score = sumScore(run.results)
     local player = Krillion.playerId()
@@ -472,7 +553,30 @@ function Game:finish()
     Store.set("krillion/last_date", run.date, true)
     Store.set("krillion/current", nil)
 
+    if self[1] then self:onClose() end
     Krillion.showSummary(run.date, entry, self.today.resetsAt, false)
+end
+
+Krillion.App = App -- exposed for tests
+
+function Krillion.play()
+    local today, err = UI.withBusy("Diving to krillion.io…", Api.today)
+    if not today then
+        UI.error("Couldn't load today's Krillion.\n" .. tostring(err))
+        return
+    end
+    local done = Krillion.history()[today.date]
+    if done then
+        Krillion.showSummary(today.date, done, today.resetsAt, true)
+        return
+    end
+    local run = Store.get("krillion/current")
+    if not (type(run) == "table" and run.date == today.date and type(run.results) == "table") then
+        run = { date = today.date, dayNumber = today.dayNumber, runId = uuid4(), results = {} }
+    end
+    local app = App:new { today = today, run = run }
+    app:resume()
+    if app.phase ~= "done" and not Krillion.history()[today.date] then UIManager:show(app) end
 end
 
 -- views ----------------------------------------------------------------------
@@ -484,90 +588,6 @@ function Krillion.shareText(entry)
     end
     return string.format("Krillion #%s 🦐\n%d\n\n%s\n\nhttps://krillion.io",
         tostring(entry.dayNumber), entry.score or 0, table.concat(em))
-end
-
--- deepest answers --------------------------------------------------------------
-
---- End index of the JSON object starting at `start` in `s`, or nil if it
--- isn't complete yet.
-local function objectEnd(s, start)
-    local depth, in_str, esc = 0, false, false
-    for i = start, #s do
-        local c = s:byte(i)
-        if in_str then
-            if esc then esc = false
-            elseif c == 92 then esc = true -- backslash
-            elseif c == 34 then in_str = false end
-        elseif c == 34 then in_str = true
-        elseif c == 123 then depth = depth + 1
-        elseif c == 125 then
-            depth = depth - 1
-            if depth == 0 then return i end
-        end
-    end
-end
-
-local function lastFind(s, needle, before)
-    local last, i = nil, 1
-    while true do
-        local j = s:find(needle, i, true)
-        if not j or j >= before then return last end
-        last, i = j, j + 1
-    end
-end
-
---- A chunk handler for the answer sheet (/api/reveal) that keeps only each
--- prompt's top-tier ("krillion") answer, so the ~33 MB file is never held in
--- memory. Calls found(promptId, answer) for each; stops after `want` of them.
-function Krillion.deepestScanner(want, found)
-    local buf, count = "", 0
-    return function(chunk)
-        buf = buf .. chunk
-        while true do
-            local m = buf:find('"tier":"krillion"', 1, true)
-            if not m then
-                -- keep enough to hold an answer object split across chunks
-                if #buf > 131072 then buf = buf:sub(-65536) end
-                return true
-            end
-            local start = lastFind(buf, '{"answer":"', m)
-            if not start then
-                buf = buf:sub(m + 1)
-            else
-                local stop = objectEnd(buf, start)
-                if not stop then return true end -- wait for the rest of it
-                local obj = Http.decode(buf:sub(start, stop))
-                local id_at = lastFind(buf, '"id":"', start)
-                local pid = id_at and buf:match('^"id":"([^"]+)"', id_at)
-                if type(obj) == "table" and obj.answer and pid then
-                    found(pid, obj)
-                    count = count + 1
-                    if want and count >= want then return false end
-                end
-                buf = buf:sub(stop + 1)
-            end
-        end
-    end
-end
-
---- Downloads today's answer sheet once to find each prompt's deepest answer.
-function Krillion.findDeepest(date, want)
-    local answers = {}
-    local code, err = UI.withBusy("Downloading today's answer sheet (about 30 MB)…", function()
-        return Http.stream(BASE_URL .. "/api/reveal?date=" .. date, Krillion.deepestScanner(want, function(pid, obj)
-            answers[pid] = { answer = obj.answer, quip = obj.quip, score = obj.score }
-        end), 20, 600)
-    end)
-    if code ~= 200 or next(answers) == nil then
-        return nil, err or (code == 403 and "Only today's answer sheet is public." or ("HTTP " .. tostring(code)))
-    end
-    Store.set("krillion/deepest", { date = date, answers = answers })
-    return answers
-end
-
-local function cachedDeepest(date)
-    local d = Store.get("krillion/deepest")
-    return type(d) == "table" and d.date == date and d.answers or nil
 end
 
 local TOP_ANSWERS = 5
@@ -636,7 +656,6 @@ function Krillion.showSummary(date, entry, resets_at, already)
         table.insert(lines, string.format("Deeper than %d%% of divers today.", math.floor(entry.betterThan + 0.5)))
     end
     local stats = Krillion.answerStats(date, entry)
-    local deepest = cachedDeepest(date)
     table.insert(lines, "")
     table.insert(lines, "Dive log")
     for idx, r in ipairs(entry.results or {}) do
@@ -646,10 +665,6 @@ function Krillion.showSummary(date, entry, resets_at, already)
             table.insert(lines, "   " .. a .. "miss, 0")
         else
             table.insert(lines, string.format("   %s  ·  %s, %d", r.answer or "", tierLabel(r), r.score or 0))
-        end
-        local deep = deepest and deepest[r.promptId]
-        if deep then
-            table.insert(lines, "   Deepest: " .. deep.answer .. ((deep.quip and deep.quip ~= "") and (". " .. deep.quip) or ""))
         end
         local st = stats and stats[r.promptId]
         if st then
@@ -696,19 +711,6 @@ function Krillion.showSummary(date, entry, resets_at, already)
         })
     end
     local rows = { row }
-    if not deepest and date == Krillion.today() then
-        table.insert(rows, { {
-            text = "Show deepest answers (≈30 MB download)",
-            callback = function()
-                local found, ferr = Krillion.findDeepest(date, #(entry.results or {}))
-                if not found then
-                    return UIManager:show(InfoMessage:new { text = "Couldn't get the answer sheet.\n" .. tostring(ferr) })
-                end
-                UIManager:close(viewer)
-                Krillion.showSummary(date, entry, resets_at, already)
-            end,
-        } })
-    end
     viewer = TextViewer:new {
         title = "Krillion",
         text = table.concat(lines, "\n"),
