@@ -305,8 +305,15 @@ local STEPS = {
     -- Krillion summary with today's real top answers (a ~2.5 MB download)
     function()
         local K = mod("krillion")
-        local e = { dayNumber = 0, score = 0, results = {} }
-        for i = 1, 7 do e.results[i] = { promptId = "p" .. i, promptText = "Prompt " .. i, answer = "", tier = "miss", score = 0 } end
+        local sample = {
+            { "rare", 60, "Gaelic football" }, { "krillion", 100, "San Marino" }, { "schooler", 30, "Reykjavík" },
+            { "miss", 0, "" }, { "deepcut", 85, "Blue-footed booby" }, { "plankton", 10, "Nintendo" }, { "rare", 60, "Suppository" },
+        }
+        local e = { dayNumber = 139, score = 345, betterThan = 71.6, results = {} }
+        for i, x in ipairs(sample) do
+            e.results[i] = { promptId = "p" .. i, promptText = "Prompt " .. i .. ": name something that fits this category",
+                answer = x[3], tier = x[1], score = x[2] }
+        end
         local t0 = os.time()
         K.showSummary(K.today(), e, nil, false)
         log("krillion popularity load took " .. (os.time() - t0) .. " s")

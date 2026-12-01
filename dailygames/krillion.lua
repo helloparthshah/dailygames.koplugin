@@ -16,7 +16,6 @@ summary is a scrollable text view.
 local ConfirmBox = require("ui/widget/confirmbox")
 local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
-local TextViewer = require("ui/widget/textviewer")
 local UIManager = require("ui/uimanager")
 
 local Http = require("dailygames/http")
@@ -188,6 +187,37 @@ local function zoneFor(depth)
     return ZONES[#ZONES]
 end
 
+-- things you pass on the way down (depth in metres)
+local LANDMARKS = {
+    { 200, "the end of the sunlight" },
+    { 332, "the deepest scuba dive on record" },
+    { 535, "as deep as emperor penguins dive" },
+    { 1000, "the midnight zone: no sunlight at all" },
+    { 2250, "where sperm whales hunt squid" },
+    { 3800, "the wreck of the Titanic" },
+    { 4000, "the abyssal zone: just above freezing" },
+    { 6000, "the hadal zone, named after Hades" },
+    { 7000, "the trench floor: a perfect dive" },
+}
+
+--- The deepest landmark between two depths (from, to], or nil.
+function Krillion.landmark(from, to)
+    local found
+    for _, l in ipairs(LANDMARKS) do
+        if l[1] > from and l[1] <= to then found = l end
+    end
+    return found
+end
+
+local function commas(n)
+    local s = tostring(math.floor(n))
+    while true do
+        local r, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
+        s = r
+        if k == 0 then return s end
+    end
+end
+
 --- "D E P T H": the site's letter-spaced capitals.
 local function spaced(s)
     local out = {}
@@ -200,16 +230,19 @@ end
 local Ruler = UI.Board:extend {}
 
 function Ruler:setup()
-    self.face = UI.fitFace({ "MIDNIGHT" }, self.width * 0.8, UI.px(22), { bold = true })
-    self.tick_face = UI.fitFace({ "7k" }, self.width * 0.3, UI.px(18))
+    self.pad = UI.px(14) -- room for the arrow at the surface and the floor
+    self.bar_x = math.floor(self.width * 0.32)
+    self.bar_w = self.width - self.bar_x
+    self.face = UI.fitFace({ "MIDNIGHT", "TWILIGHT" }, self.bar_w * 0.86, UI.px(22), { bold = true })
+    self.tick_face = UI.fitFace({ "7k" }, self.bar_x * 0.7, UI.px(18))
 end
 
 function Ruler:yFor(depth, y)
-    return y + math.floor(math.min(depth, MAX_DEPTH) / MAX_DEPTH * (self.height - 1))
+    return y + self.pad + math.floor(math.min(depth, MAX_DEPTH) / MAX_DEPTH * (self.height - 2 * self.pad - 1))
 end
 
 function Ruler:draw(bb, x, y)
-    local bar_x, bar_w = x + math.floor(self.width * 0.3), math.ceil(self.width * 0.7)
+    local bar_x, bar_w = x + self.bar_x, self.bar_w
     local from = 0
     for _, z in ipairs(ZONES) do
         local y1, y2 = self:yFor(from, y), self:yFor(z.to, y)
@@ -219,11 +252,13 @@ function Ruler:draw(bb, x, y)
         end
         from = z.to
     end
-    UI.drawBorder(bb, bar_x, y, bar_w, self.height, UI.px(2), UI.BLACK)
-    for d = 1000, MAX_DEPTH - 1, 1000 do
+    local top_y, bottom_y = self:yFor(0, y), self:yFor(MAX_DEPTH, y)
+    UI.drawBorder(bb, bar_x, top_y, bar_w, bottom_y - top_y + 1, UI.px(2), UI.BLACK)
+    for d = 0, MAX_DEPTH, 1000 do
         local ty = self:yFor(d, y)
         bb:paintRect(bar_x - UI.px(8), ty, UI.px(8), UI.px(2), UI.BLACK)
-        UI.drawText(bb, self.tick_face, math.floor(d / 1000) .. "k", x, ty - UI.px(10), bar_x - x - UI.px(10), UI.px(20), UI.BLACK)
+        UI.drawText(bb, self.tick_face, d == 0 and "0" or (math.floor(d / 1000) .. "k"), x, ty - UI.px(10),
+            bar_x - x - UI.px(10), UI.px(20), UI.BLACK)
     end
     -- where each round landed
     local depth = 0
@@ -460,6 +495,13 @@ function App:buildBody(width, height)
                 if r.quip and r.quip ~= "" then
                     table.insert(main, UI.span(12))
                     table.insert(main, UI.text(r.quip, mw, { face = "infofont" }))
+                end
+                local passed = Krillion.landmark(depth - gain, depth)
+                if passed then
+                    table.insert(main, UI.span(14))
+                    table.insert(main, label("you passed", mw))
+                    table.insert(main, UI.text(string.format("%s (%s m)", passed[2], commas(passed[1])), mw,
+                        { face = "infofont", bold = true }))
                 end
             end
         end
@@ -751,15 +793,6 @@ function Krillion.answerStats(date, entry)
     return stats
 end
 
-local function commas(n)
-    local s = tostring(math.floor(n))
-    while true do
-        local r, k = s:gsub("^(%d+)(%d%d%d)", "%1,%2")
-        s = r
-        if k == 0 then return s end
-    end
-end
-
 --- 749270 -> "749k", 1622708 -> "1.6M", 950 -> "950"
 local function short(n)
     if n >= 1e6 then return (string.format("%.1fM", n / 1e6):gsub("%.0M", "M")) end
@@ -769,81 +802,158 @@ local function short(n)
 end
 Krillion.shortCount = short
 
-function Krillion.showSummary(date, entry, resets_at, already)
-    local lines = {}
-    if already then
-        table.insert(lines, "You already dove today. Come back after the reset.")
-        table.insert(lines, "")
+--- One round of the day, for the summary's detail popup.
+function Krillion.roundDetails(r, st)
+    local lines = { r.promptText or r.promptId or "", "" }
+    if r.tier == "miss" then
+        table.insert(lines, ((r.answer and r.answer ~= "") and (r.answer .. " · ") or "") .. "miss, 0")
+        if r.rejectionReason then table.insert(lines, r.rejectionReason) end
+    else
+        table.insert(lines, string.format("%s · %s, %d", r.answer or "", tierLabel(r), r.score or 0))
+        if r.quip and r.quip ~= "" then table.insert(lines, r.quip) end
     end
-    table.insert(lines, string.format("Krillion #%s  ·  %s", tostring(entry.dayNumber), date))
-    table.insert(lines, string.format("Score: %d / 700   Depth: %d m", entry.score, entry.score * 10))
-    table.insert(lines, bandFor(entry.score))
-    if entry.betterThan then
-        table.insert(lines, string.format("Deeper than %d%% of divers today.", math.floor(entry.betterThan + 0.5)))
-    end
-    local stats = Krillion.answerStats(date, entry)
-    table.insert(lines, "")
-    table.insert(lines, "Dive log")
-    for idx, r in ipairs(entry.results or {}) do
-        table.insert(lines, string.format("%d. %s", idx, r.promptText or r.promptId))
-        if r.tier == "miss" then
-            local a = (r.answer and r.answer ~= "") and (r.answer .. "  ·  ") or ""
-            table.insert(lines, "   " .. a .. "miss, 0")
-        else
-            table.insert(lines, string.format("   %s  ·  %s, %d", r.answer or "", tierLabel(r), r.score or 0))
+    if st then
+        if r.tier ~= "miss" and r.answer and r.answer ~= "" and st.mine_answer == r.answer then
+            -- like the site: everyone else who gave the same answer
+            local others = math.max(0, st.mine - 1)
+            table.insert(lines, "")
+            table.insert(lines, string.format("%s other %s chose this", commas(others), others == 1 and "diver" or "divers"))
         end
-        local st = stats and stats[r.promptId]
-        if st then
-            if r.tier ~= "miss" and r.answer and r.answer ~= "" and st.mine_answer == r.answer then
-                -- like the site: everyone else who gave the same answer
-                local others = math.max(0, st.mine - 1)
-                table.insert(lines, string.format("   %s other %s chose this", commas(others),
-                    others == 1 and "diver" or "divers"))
+        if #st.top > 0 then
+            table.insert(lines, "")
+            table.insert(lines, "Top answers")
+            for i, t in ipairs(st.top) do
+                table.insert(lines, string.format("%d. %s · %s", i, t[1], short(t[2])))
             end
-            local top = {}
-            for _, t in ipairs(st.top) do top[#top + 1] = t[1] .. " " .. short(t[2]) end
-            if #top > 0 then table.insert(lines, "   Top: " .. table.concat(top, " · ")) end
         end
     end
-    local share = Krillion.shareText(entry)
-    table.insert(lines, "")
-    table.insert(lines, "Share text:")
-    table.insert(lines, share)
-    if resets_at then
-        local when = resets_at:gsub("T", " "):gsub("%.%d+Z$", "")
-        table.insert(lines, "")
-        table.insert(lines, "Next dive: " .. when .. " (UTC)")
-    end
+    return table.concat(lines, "\n")
+end
 
-    local viewer
-    local row = { {
-        text = "Copy share text",
-        callback = function()
-            if Device.input and Device.input.setClipboardText then
-                Device.input.setClipboardText(share)
-                toast("Copied.")
-            end
-        end,
-    } }
-    if date == Krillion.today() then
-        table.insert(row, {
-            text = "Reset today's dive",
-            callback = function()
-                Krillion.resetToday(function()
-                    UIManager:close(viewer)
-                    Krillion.play()
-                end)
-            end,
-        })
+--- The dive log: one row per prompt, the points box shaded by depth.
+local Log = UI.Board:extend {}
+
+function Log:setup()
+    self.gap = UI.px(6)
+    self.row_h = math.floor((self.height - self.gap * (ROUNDS - 1)) / ROUNDS)
+    self.box = math.floor(self.row_h * 1.3)
+    self.num_face = UI.fitFace({ "100" }, self.box * 0.7, self.row_h * 0.5, { bold = true })
+    self.small = UI.fitFace({ "Name a sport where you're allowed to kick" }, (self.width - self.box) * 0.95, self.row_h * 0.32)
+    self.bold = UI.fitFace({ "Llanfairpwllgwyngyll · Deep Cut" }, (self.width - self.box) * 0.95, self.row_h * 0.38, { bold = true })
+end
+
+local function clip(face, text, w, bold)
+    if UI.measure(face, text, bold) <= w then return text end
+    while #text > 1 and UI.measure(face, text .. "…", bold) > w do
+        text = text:gsub("[%z\1-\127\194-\244][\128-\191]*$", "")
     end
-    local rows = { row }
-    viewer = TextViewer:new {
-        title = "Krillion",
-        text = table.concat(lines, "\n"),
-        add_default_buttons = true,
-        buttons_table = rows,
+    return text .. "…"
+end
+
+function Log:draw(bb, x, y)
+    local tw = self.width - self.box - UI.px(12)
+    for i, r in ipairs(self.app.entry.results or {}) do
+        local ry = y + (i - 1) * (self.row_h + self.gap)
+        local s = r.score or 0
+        local bg, fg = UI.WHITE, UI.BLACK
+        if s >= 60 then bg, fg = UI.BLACK, UI.WHITE elseif s > 0 then bg = UI.LIGHT end
+        bb:paintRect(x, ry, self.box, self.row_h, bg)
+        UI.drawBorder(bb, x, ry, self.box, self.row_h, UI.px(2), UI.BLACK)
+        UI.drawText(bb, self.num_face, r.tier == "miss" and "✗" or tostring(s), x, ry, self.box, self.row_h, fg, true)
+        local tx = x + self.box + UI.px(12)
+        UI.drawTextLeft(bb, self.small, clip(self.small, r.promptText or "", tw), tx, ry + UI.px(2), math.floor(self.row_h * 0.45), UI.DARK)
+        local answer = r.tier == "miss" and (((r.answer and r.answer ~= "") and (r.answer .. " · ") or "") .. "Miss")
+            or string.format("%s · %s", r.answer or "", tierLabel(r))
+        UI.drawTextLeft(bb, self.bold, clip(self.bold, answer, tw, true), tx, ry + math.floor(self.row_h * 0.45),
+            math.floor(self.row_h * 0.55), UI.BLACK, true)
+        UI.drawLine(bb, tx, ry + self.row_h + math.floor(self.gap / 2), x + self.width, ry + self.row_h + math.floor(self.gap / 2), 1, UI.LIGHT)
+    end
+end
+
+function Log:tapAt(_, ly)
+    local i = math.floor(ly / (self.row_h + self.gap)) + 1
+    if self.app.entry.results[i] then self.app:showRound(i) end
+end
+
+local Summary = UI.FullscreenApp:extend {
+    name = "krillion_summary",
+    help_text = "Your dive, round by round. Tap a round to see your answer's tier and fact, how many other divers gave it, and the most popular answers.",
+}
+
+function Summary:getTitle() return "Krillion #" .. tostring(self.entry.dayNumber) end
+
+function Summary:setup()
+    self.stats = Krillion.answerStats(self.date, self.entry)
+    self.share = Krillion.shareText(self.entry)
+end
+
+function Summary:showRound(i)
+    local r = self.entry.results[i]
+    UIManager:show(InfoMessage:new { text = Krillion.roundDetails(r, self.stats and self.stats[r.promptId]) })
+end
+
+function Summary:copyShare()
+    if Device.input and Device.input.setClipboardText then
+        Device.input.setClipboardText(self.share)
+        toast("Copied.")
+    end
+end
+
+function Summary:resetDive()
+    Krillion.resetToday(function()
+        self:onClose()
+        Krillion.play()
+    end)
+end
+
+function Summary:menuItems()
+    return { { text = "Statistics", callback = Krillion.showStats } }
+end
+
+function Summary:buildBody(width, height)
+    local w = math.floor(width * 0.94)
+    local e = self.entry
+    local depth = (e.score or 0) * 10
+    local function label(text) return UI.text(spaced(text), w, { face = "smallinfofont", bold = true }) end
+    local top = VerticalGroup:new { align = "center" }
+    if self.already then
+        table.insert(top, UI.text("You already dove today. Come back after the reset.", w, { face = "smallinfofont" }))
+        table.insert(top, UI.span(6))
+    end
+    table.insert(top, label("you surfaced from"))
+    table.insert(top, UI.text(commas(depth) .. " m", w,
+        { face = UI.fitFace({ "7,000 m" }, w * 0.6, UI.px(84), { bold = true }), bold = true }))
+    table.insert(top, label(zoneFor(depth).name:lower() .. " zone · score " .. tostring(e.score or 0)))
+    table.insert(top, UI.span(4))
+    table.insert(top, UI.text(bandFor(e.score or 0), w, { face = "infofont" }))
+    if e.betterThan then
+        table.insert(top, UI.text(string.format("Deeper than %d%% of divers today", math.floor(e.betterThan + 0.5)), w,
+            { face = "infofont", bold = true }))
+    end
+    table.insert(top, UI.span(12))
+    table.insert(top, label("dive log"))
+    table.insert(top, UI.span(4))
+
+    local row = { { text = "Copy share text", callback = function() self:copyShare() end } }
+    if self.date == Krillion.today() then
+        table.insert(row, { text = "Reset today's dive", callback = function() self:resetDive() end })
+    end
+    local bottom = VerticalGroup:new { align = "center",
+        UI.text(self.stats and "Tap a round for top answers" or "Tap a round for details", w, { face = "smallinfofont" }),
+        UI.span(4),
+        ButtonTable:new { width = w, show_parent = self, buttons = { row } },
     }
-    UIManager:show(viewer)
+    if self.resets_at then
+        local when = self.resets_at:gsub("T", " "):gsub(":%d%d%.%d+Z$", ""):gsub("%.%d+Z$", "")
+        table.insert(bottom, UI.text("Next dive " .. when .. " UTC", w, { face = "smallinfofont" }))
+    end
+    local log_h = height - top:getSize().h - bottom:getSize().h - UI.px(24)
+    table.insert(top, Log:new { width = w, height = math.max(UI.px(200), log_h), app = self })
+    return top, bottom
+end
+
+function Krillion.showSummary(date, entry, resets_at, already)
+    UIManager:show(Summary:new { date = date, entry = entry, resets_at = resets_at, already = already })
 end
 
 --- Today's puzzle date as krillion.io counts it (new dive at midnight US Eastern,
