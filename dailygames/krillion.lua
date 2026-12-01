@@ -947,9 +947,10 @@ function Summary:buildBody(width, height)
         local when = self.resets_at:gsub("T", " "):gsub(":%d%d%.%d+Z$", ""):gsub("%.%d+Z$", "")
         table.insert(bottom, UI.text("Next dive " .. when .. " UTC", w, { face = "smallinfofont" }))
     end
+    -- measuring a group fixes its layout, so the log goes in a new group
     local log_h = height - top:getSize().h - bottom:getSize().h - UI.px(24)
-    table.insert(top, Log:new { width = w, height = math.max(UI.px(200), log_h), app = self })
-    return top, bottom
+    local log = Log:new { width = w, height = math.max(UI.px(200), log_h), app = self }
+    return VerticalGroup:new { align = "center", top, log }, bottom
 end
 
 function Krillion.showSummary(date, entry, resets_at, already)
