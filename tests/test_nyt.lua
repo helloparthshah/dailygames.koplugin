@@ -330,6 +330,14 @@ local F = require("dailygames/foodguessr")
 local sug = F.suggest("mex"); assert(sug[1] == "MX", tostring(sug[1]))
 sug = F.suggest("states"); assert(sug[1] == "US-48", "word match: " .. tostring(sug[1]))
 assert(F.suggest("aland")[1] == "AX", "accent folding")
+-- FoodGuessr splits the UK and the US: their usual names find the parts
+local function has(list, code) for _, c in ipairs(list) do if c == code then return true end end end
+sug = F.suggest("unitedk", nil, 3); assert(sug[1] == "GB-ENG" and sug[2] == "GB-SCT" and sug[3] == "GB-WLS", table.concat(sug, ","))
+assert(has(F.suggest("britain", nil, 3), "GB-ENG") and has(F.suggest("uk", nil, 3), "GB-ENG"), "UK aliases")
+assert(F.suggest("usa", nil, 3)[1] == "US-48" and has(F.suggest("america", nil, 3), "US-48"), "US aliases")
+assert(F.suggest("southk")[1] == "KR", "a name typed without its space")
+assert(F.suggest("holland")[1] == "NL" and F.suggest("cote")[1] == "CI", "other names")
+assert(not has(F.suggest("unitedk", { ["GB-ENG"] = true }, 3), "GB-ENG"), "guessed ones stay out")
 assert(F.compass(0) == "N" and F.compass(44) == "NE" and F.compass(181) == "S" and F.compass(350) == "N")
 local pairsT = { ["CL-MX"] = { 6600, 150, 330 }, ["MX-PE"] = { 4300, 140, 320 }, ["AR-MX"] = { 7400, 145, 325 } }
 -- pairs["CL-MX"] = { km, bearing CL->MX, bearing MX->CL }

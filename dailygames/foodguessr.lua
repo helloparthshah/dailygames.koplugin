@@ -45,22 +45,61 @@ local function fold(s)
     return s
 end
 
---- Regions whose name (or any word in it) starts with the typed text.
+--- Other names people type. FoodGuessr splits the UK and the US into their
+-- parts, so "United Kingdom" isn't one of its answers: it finds the parts.
+local ALIASES = {
+    ["united kingdom"] = { "GB-ENG", "GB-SCT", "GB-WLS", "GB-NIR" },
+    ["great britain"] = { "GB-ENG", "GB-SCT", "GB-WLS" },
+    ["britain"] = { "GB-ENG", "GB-SCT", "GB-WLS" },
+    ["uk"] = { "GB-ENG", "GB-SCT", "GB-WLS", "GB-NIR" },
+    ["united states"] = { "US-48", "US-AK", "US-HI" },
+    ["usa"] = { "US-48", "US-AK", "US-HI" },
+    ["america"] = { "US-48", "US-AK", "US-HI" },
+    ["holland"] = { "NL" },
+    ["burma"] = { "MM" },
+    ["swaziland"] = { "SZ" },
+    ["east timor"] = { "TL" },
+    ["cabo verde"] = { "CV" },
+    ["cote d'ivoire"] = { "CI" },
+}
+
+local function squash(s) return (s:gsub("[%s%-']", "")) end
+
+--- Regions whose name (or any word in it) starts with the typed text, then
+-- names typed without their spaces ("unitedk"), then other names (ALIASES).
 function FoodGuessr.suggest(typed, exclude, limit)
     typed = fold(typed)
     if typed == "" then return {} end
-    local starts, words = {}, {}
-    for _, r in ipairs(REGIONS) do
-        local code, key = r[1], fold(r[2])
-        if not (exclude and exclude[code]) then
-            if key:sub(1, #typed) == typed then
-                table.insert(starts, code)
-            elseif key:find(" " .. typed, 1, true) or key:find("-" .. typed, 1, true) then
-                table.insert(words, code)
-            end
+    local bare = squash(typed)
+    local starts, words, joined, seen = {}, {}, {}, {}
+    local function add(list, code)
+        if not seen[code] and not (exclude and exclude[code]) then
+            seen[code] = true
+            table.insert(list, code)
         end
     end
-    for _, c in ipairs(words) do table.insert(starts, c) end
+    for _, r in ipairs(REGIONS) do
+        local code, key = r[1], fold(r[2])
+        if key:sub(1, #typed) == typed then
+            add(starts, code)
+        elseif key:find(" " .. typed, 1, true) or key:find("-" .. typed, 1, true) then
+            add(words, code)
+        end
+    end
+    for _, r in ipairs(REGIONS) do
+        if bare ~= "" and squash(fold(r[2])):sub(1, #bare) == bare then add(joined, r[1]) end
+    end
+    local aliased = {}
+    for name, codes in pairs(ALIASES) do
+        if name:sub(1, #typed) == typed or (bare ~= "" and squash(name):sub(1, #bare) == bare) then
+            table.insert(aliased, { name, codes })
+        end
+    end
+    table.sort(aliased, function(a, b) return a[1] < b[1] end)  -- (the same order every time)
+    for _, a in ipairs(aliased) do for _, c in ipairs(a[2]) do add(joined, c) end end
+    for _, list in ipairs({ words, joined }) do
+        for _, c in ipairs(list) do table.insert(starts, c) end
+    end
     local out = {}
     for i = 1, math.min(limit or 4, #starts) do out[i] = starts[i] end
     return out
