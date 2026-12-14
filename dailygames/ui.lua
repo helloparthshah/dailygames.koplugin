@@ -319,7 +319,39 @@ function UI.photo(path, max_w, max_h)
     if probe._bb then bw, bh = probe._bb:getWidth(), probe._bb:getHeight() end
     probe:free()
     local img = ImageWidget:new { file = path, width = bw, height = bh, scale_factor = 0 }
-    return CenterContainer:new { dimen = Geom:new { w = max_w, h = bh }, img }
+    return UI.zoomable(CenterContainer:new { dimen = Geom:new { w = max_w, h = bh }, img }, path)
+end
+
+-- Zoomable: hold a photo to see it full screen ------------------------------------
+
+local Zoomable = InputContainer:extend {
+    path = nil,
+}
+
+function Zoomable:init()
+    local size = self[1]:getSize()
+    self.dimen = Geom:new { x = 0, y = 0, w = size.w, h = size.h }
+    self.ges_events = {
+        Hold = { GestureRange:new { ges = "hold", range = function() return self.dimen end } },
+    }
+end
+
+function Zoomable:onHold()
+    -- KOReader's own viewer: pinch to zoom, drag to pan, tap the close button
+    local ImageViewer = require("ui/widget/imageviewer")
+    UIManager:show(ImageViewer:new {
+        file = self.path,
+        fullscreen = true,
+        with_title_bar = false,
+        buttons_visible = true,
+    })
+    return true
+end
+
+--- Wraps a photo so holding it opens it full screen (taps still reach any
+-- tappable card around it).
+function UI.zoomable(widget, path)
+    return Zoomable:new { path = path, widget }
 end
 
 -- Tappable: makes any widget (e.g. a photo card) one big tap target ---------------

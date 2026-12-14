@@ -325,6 +325,19 @@ local function findText(w, t) if type(w) ~= "table" then return false end
 local nb = findText(app, "Next puzzle ›"); assert(nb, "Next puzzle button after finishing")
 nb.callback(); assert(top() ~= app); runq()
 app = top(); assert(app._name == "costcodle_app" and #app.state.guesses == 0, "next puzzle starts fresh"); app:onClose()
+-- PHOTOS: holding one opens it full screen in KOReader's image viewer
+do
+    local UIx = require("dailygames/ui")
+    local viewer
+    package.loaded["ui/widget/imageviewer"] = { new = function(_, o) viewer = o; o._name = "ImageViewer"; return o end }
+    local photo = UIx.photo("/tmp/dish.jpg", 300, 200)
+    assert(photo.onHold, "a photo can be held")
+    local n = #SHOWN
+    assert(photo:onHold() == true and viewer and viewer.file == "/tmp/dish.jpg" and viewer.fullscreen)
+    assert(#SHOWN == n + 1 and top() == viewer, "viewer shown")
+    require("ui/uimanager"):close(viewer)
+    package.loaded["ui/widget/imageviewer"] = nil
+end
 -- FOODGUESSR
 local F = require("dailygames/foodguessr")
 local sug = F.suggest("mex"); assert(sug[1] == "MX", tostring(sug[1]))
