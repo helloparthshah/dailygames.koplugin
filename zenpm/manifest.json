@@ -9,7 +9,7 @@
     {
       "id": "dailygames",
       "name": "Daily Games",
-      "version": "1.28.1",
+      "version": "1.29.0",
       "description": "Daily puzzles designed for e-ink: NYT Wordle, Connections, Strands, Mini and Daily Crossword, The Atlantic crossword, Krillion, FoodGuessr (plus Cuisine Match and Plate-Off), Costcodle, WhereTaken, More/Less, Marveldle and Brandle, with endless modes, plus Sabacc: an offline Corellian Spike card game against three computer players. Adds itself to the ZenOS App Launcher.",
       "author": "helloparthshah",
       "category": "games",
@@ -17,11 +17,11 @@
         "koreader"
       ],
       "dependencies": [],
-      "size": "157156",
+      "size": "157387",
       "source": "https://github.com/helloparthshah/dailygames.koplugin",
       "source_asset": "dailygames.koplugin.zip",
       "source_type": "release",
-      "published_at": "2026-12-14T02:19:01Z",
+      "published_at": "2026-12-14T02:57:11Z",
       "readme_url": "https://raw.githubusercontent.com/helloparthshah/dailygames.koplugin/main/README.md",
       "versions_url": "https://raw.githubusercontent.com/helloparthshah/dailygames.koplugin/main/zenpm/versions.json"
     }
